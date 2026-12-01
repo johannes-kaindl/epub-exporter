@@ -2,10 +2,7 @@
 
 Exportiert Notizen als EPUB3 — eine einzelne Notiz oder ein ganzes Buch aus eingebetteten Kapiteln.
 
-[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/epub-exporter/blob/main/LICENSE)
-[![Doku: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/epub-exporter/blob/main/LICENSE-DOCS)
-[![Release](https://img.shields.io/github/v/release/johannes-kaindl/epub-exporter?label=release)](https://github.com/johannes-kaindl/epub-exporter/releases)
-[![Platform: Desktop + Mobile](https://img.shields.io/badge/Platform-Desktop%20%2B%20Mobile-blue.svg)](https://github.com/johannes-kaindl/epub-exporter/blob/main/manifest.json)
+[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/epub-exporter/blob/main/LICENSE) [![Doku: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/epub-exporter/blob/main/LICENSE-DOCS) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/epub-exporter?label=release)](https://github.com/johannes-kaindl/epub-exporter/releases) [![Platform: Desktop + Mobile](https://img.shields.io/badge/Platform-Desktop%20%2B%20Mobile-blue.svg)](https://github.com/johannes-kaindl/epub-exporter/blob/main/manifest.json)
 
 > [🇬🇧 English](https://github.com/johannes-kaindl/epub-exporter/blob/main/README.md) · 🇩🇪 Deutsch
 >
@@ -15,17 +12,13 @@ Exportiert Notizen als EPUB3 — eine einzelne Notiz oder ein ganzes Buch aus ei
 
 ## Features
 
-- **Ein Buch ist eine Notiz.** Frontmatter trägt die Metadaten, die eingebetteten
-  Kapitel bilden den Spine — keine separate Projektdatei, die aus dem Tritt gerät.
+- **Ein Buch ist eine Notiz.** Frontmatter trägt die Metadaten, die eingebetteten Kapitel bilden den Spine — keine separate Projektdatei, die aus dem Tritt gerät.
 - Einzelne Notiz, Buch-Notiz oder ganzer **Ordner** als EPUB3 exportieren.
 - **Ordner als Buch.** Rechtsklick auf einen Ordner, *EPUB erstellen*, und seine Unterordner werden Kapitel mit verschachteltem Inhaltsverzeichnis; eine Zahl vor dem Namen legt die Reihenfolge fest, eine `0` blendet aus, und eine Arbeitskopie erlaubt Umbenennen und Umsortieren, ohne das Original anzufassen.
-- **Seitenleiste** mit Kapitelliste; Umsortieren per Ziehen oder `Alt+↑/↓` schreibt
-  die neue Reihenfolge direkt in den Embed-Spine der Buch-Notiz zurück.
-- **Ordner als Buch importieren** und Buch-Notizen **in einen Ordner konsolidieren**
-  (nummerierte Kapiteldateien + `_assets/`).
+- **Seitenleiste** mit Kapitelliste; Umsortieren per Ziehen oder `Alt+↑/↓` schreibt die neue Reihenfolge direkt in den Embed-Spine der Buch-Notiz zurück.
+- **Ordner als Buch importieren** und Buch-Notizen **in einen Ordner konsolidieren** (nummerierte Kapiteldateien + `_assets/`).
 - Metadaten-Felder auf Deutsch oder Englisch (`autor`/`author`, `titelbild`/`cover`, …).
-- Bilder, interne Links und Code-Blöcke wandern mit ins Buch; nicht darstellbare
-  Elemente werden vereinfacht statt verschluckt und am Ende gemeldet.
+- Bilder, interne Links und Code-Blöcke wandern mit ins Buch; nicht darstellbare Elemente werden vereinfacht statt verschluckt und am Ende gemeldet.
 - **Titelbild erzeugen** aus der Buch-Notiz, wenn das Plugin [Local Image Generator](https://github.com/johannes-kaindl/local-image-generator) installiert ist.
 - Erzeugt das EPUB **ohne externe Bibliothek** — läuft deshalb auch auf Mobile.
 
@@ -33,27 +26,21 @@ Exportiert Notizen als EPUB3 — eine einzelne Notiz oder ein ganzes Buch aus ei
 
 - **Obsidian 1.8.7** oder neuer.
 - Desktop **und** Mobile — das Plugin ist nicht desktop-only.
-- Für den Kapitel-Spine: eine Notiz, deren Embeds (`![[…]]`) die Kapitel in der
-  gewünschten Reihenfolge nennen. Alles Weitere ist optional.
+- Für den Kapitel-Spine: eine Notiz, deren Embeds (`![[…]]`) die Kapitel in der gewünschten Reihenfolge nennen. Alles Weitere ist optional.
 
 ## Installation
 
-**Community-Plugin-Liste (empfohlen):** *Einstellungen* → *Community-Plugins* →
-*Durchsuchen* → nach **„EPUB Exporter"** suchen → installieren und aktivieren.
+**Community-Plugin-Liste (empfohlen):** *Einstellungen* → *Community-Plugins* → *Durchsuchen* → nach **„EPUB Exporter"** suchen → installieren und aktivieren.
 
-**Manuell:** `main.js`, `manifest.json` und `styles.css` aus dem
-[Release](https://github.com/johannes-kaindl/epub-exporter/releases) nach
-`<vault>/.obsidian/plugins/epub-exporter/` kopieren.
+**Manuell:** `main.js`, `manifest.json` und `styles.css` aus dem [Release](https://github.com/johannes-kaindl/epub-exporter/releases) nach `<vault>/.obsidian/plugins/epub-exporter/` kopieren.
 
-**Aus dem Quelltext:** Repository klonen, `npm install && npm run build`,
-dann dieselben drei Dateien in denselben Ordner kopieren.
+**Aus dem Quelltext:** Repository klonen, `npm install && npm run build`, dann dieselben drei Dateien in denselben Ordner kopieren.
 
 ## Verwendung
 
 ### Das Buch-Modell
 
-Eine Buch-Notiz ist die einzige Quelle der Wahrheit. Ihr Frontmatter trägt die Metadaten, ihre
-geordneten Embeds bilden den Kapitel-Spine:
+Eine Buch-Notiz ist die einzige Quelle der Wahrheit. Ihr Frontmatter trägt die Metadaten, ihre geordneten Embeds bilden den Kapitel-Spine:
 
 ```markdown
 ---
@@ -69,31 +56,21 @@ cover: assets/cover.png
 ![[03 Nathanael an Lothar]]
 ```
 
-Die Zeile `epub: true` (oder `book: true`) macht die Notiz zur Buch-Notiz; ohne sie wird die Notiz als einzelne Notiz exportiert und ihre Embeds werden nicht aufgelöst. Weil die Kapitel echte Embeds sind, ist das fertige Buch in der Leseansicht direkt sichtbar —
-es gibt keine separate Projektdatei, die mit der Notiz aus dem Tritt geraten könnte.
+Die Zeile `epub: true` (oder `book: true`) macht die Notiz zur Buch-Notiz; ohne sie wird die Notiz als einzelne Notiz exportiert und ihre Embeds werden nicht aufgelöst. Weil die Kapitel echte Embeds sind, ist das fertige Buch in der Leseansicht direkt sichtbar — es gibt keine separate Projektdatei, die mit der Notiz aus dem Tritt geraten könnte.
 
-Erkannt werden `title`, `author`, `language`, `identifier`/`isbn`, `description`,
-`publisher`, `date`, `series` + `series_index`, `subject`/`tags`, `rights` und `cover`
-— jeweils **auch unter dem deutschen Namen** (`titel`, `autor`, `sprache`, `verlag`,
-`datum`, `reihe` + `reihe_nr`, `schlagworte`, `rechte`, `titelbild`). Fehlt `title`,
-dient der Dateiname als Titel; fehlt `identifier`, wird eine UUID erzeugt.
-Der Befehl **„Buch-Frontmatter in Notiz einfügen"** legt das Gerüst an.
+Erkannt werden `title`, `author`, `language`, `identifier`/`isbn`, `description`, `publisher`, `date`, `series` + `series_index`, `subject`/`tags`, `rights` und `cover` — jeweils **auch unter dem deutschen Namen** (`titel`, `autor`, `sprache`, `verlag`, `datum`, `reihe` + `reihe_nr`, `schlagworte`, `rechte`, `titelbild`). Fehlt `title`, dient der Dateiname als Titel; fehlt `identifier`, wird eine UUID erzeugt. Der Befehl **„Buch-Frontmatter in Notiz einfügen"** legt das Gerüst an.
 
 ### Wege in den Export
 
 - **Seitenleiste** — öffnet die Buchübersicht mit Kapitelliste, Export- und Konsolidieren-Schaltfläche.
-- **Kapitel umsortieren** — in der Seitenleiste per Ziehen oder `Alt+↑/↓`; die neue Reihenfolge wandert
-  sofort in den Embed-Spine der Buch-Notiz, sodass das Buch in der Leseansicht direkt neu sortiert erscheint.
+- **Kapitel umsortieren** — in der Seitenleiste per Ziehen oder `Alt+↑/↓`; die neue Reihenfolge wandert sofort in den Embed-Spine der Buch-Notiz, sodass das Buch in der Leseansicht direkt neu sortiert erscheint.
 - **Befehl** „Als EPUB exportieren" — exportiert die aktive Notiz.
 - **Kontextmenü eines Ordners** — ein Eintrag, **EPUB erstellen**, öffnet die Seitenleiste im Ordnermodus (siehe [Ordner als Buch](#ordner-als-buch)).
-- **Buch-Notiz → „In Ordner konsolidieren"** (Befehl, Seitenleiste oder Kontextmenü) — überführt das Buch
-  in einen eigenständigen Ordner: Buch-Notiz + nummerierte Kapiteldateien + `_assets/`. Ein Dialog wählt,
-  ob die Kapitel kopiert oder verschoben werden und wie viele Bilder mitkommen.
+- **Buch-Notiz → „In Ordner konsolidieren"** (Befehl, Seitenleiste oder Kontextmenü) — überführt das Buch in einen eigenständigen Ordner: Buch-Notiz + nummerierte Kapiteldateien + `_assets/`. Ein Dialog wählt, ob die Kapitel kopiert oder verschoben werden und wie viele Bilder mitkommen.
 
 <img src="https://raw.githubusercontent.com/johannes-kaindl/epub-exporter/main/docs/images/consolidate-modal.png" width="820" alt="Der Dialog „In Ordner konsolidieren“: Zusammenfassungszeile, die Wahl zwischen Kopieren und Verschieben der Kapiteldateien und wie viele Bilder mitkommen">
 
-Pro Kapitel steuerbar: `chapter_title` überschreibt den Titel im Inhaltsverzeichnis,
-`epub_exclude: true` lässt ein Kapitel aus.
+Pro Kapitel steuerbar: `chapter_title` überschreibt den Titel im Inhaltsverzeichnis, `epub_exclude: true` lässt ein Kapitel aus.
 
 ### Ordner als Buch
 
@@ -126,26 +103,15 @@ Rechtsklick auf einen Ordner im Datei-Explorer, dann **EPUB erstellen**. Die Sei
 | Einleitungsseiten | *(leer)* | Ordner als Buch: Namen der Seite, die ein Kapitel eröffnet, durch Kommas getrennt, mit `{{folder_name}}` für den Namen des Ordners |
 | Seitentitel im Ordner-Buch | Erste Überschrift | Oder der Dateiname; `chapter_title` in einer Notiz gilt immer |
 
-Die beiden Konsolidieren-Einstellungen sind nur der **Vorschlag** im Dialog — dort lässt
-sich je Vorgang abweichen.
+Die beiden Konsolidieren-Einstellungen sind nur der **Vorschlag** im Dialog — dort lässt sich je Vorgang abweichen.
 
 <a href="https://raw.githubusercontent.com/johannes-kaindl/epub-exporter/main/docs/images/settings.png"><img src="https://raw.githubusercontent.com/johannes-kaindl/epub-exporter/main/docs/images/thumbs/settings.png" width="380" alt="Der Einstellungen-Tab von EPUB Exporter mit allen Einstellungen"></a><br><sub>Vorschau anklicken für den vollständigen Einstellungen-Tab</sub>
 
 ## Funktionsweise
 
-Das EPUB wird vollständig im Plugin gebaut, ohne EPUB- oder ZIP-Bibliothek: ein
-minimaler, unkomprimierter ZIP-Writer schreibt `mimetype` zuerst (wie die Spezifikation
-es verlangt), darauf Container, OPF-Paket und Navigations-Dokument. Deshalb läuft der
-Export auch auf Mobile und braucht keine Netzwerkverbindung.
+Das EPUB wird vollständig im Plugin gebaut, ohne EPUB- oder ZIP-Bibliothek: ein minimaler, unkomprimierter ZIP-Writer schreibt `mimetype` zuerst (wie die Spezifikation es verlangt), darauf Container, OPF-Paket und Navigations-Dokument. Deshalb läuft der Export auch auf Mobile und braucht keine Netzwerkverbindung.
 
-Jedes Kapitel wird von Obsidian gerendert und dann aus dem DOM nach XHTML übersetzt.
-Was EPUB nicht kennt, wird auf das nächstliegende Element heruntergebrochen statt
-weggelassen — wie viele Elemente das betraf, meldet eine Notiz nach dem Export.
-Code-Blöcke werden vor dem Rendern gegen Platzhalter getauscht und danach unverändert
-wieder eingesetzt, damit kein Syntax-Highlighting im Buch landet. Bilder sammelt eine
-Registry ein und legt sie einmalig mit passendem Medientyp ab (PNG, JPEG, GIF, SVG,
-WebP); Links auf Notizen innerhalb desselben Buchs werden zu internen Sprungzielen,
-Links nach außen zu einfachem Text.
+Jedes Kapitel wird von Obsidian gerendert und dann aus dem DOM nach XHTML übersetzt. Was EPUB nicht kennt, wird auf das nächstliegende Element heruntergebrochen statt weggelassen — wie viele Elemente das betraf, meldet eine Notiz nach dem Export. Code-Blöcke werden vor dem Rendern gegen Platzhalter getauscht und danach unverändert wieder eingesetzt, damit kein Syntax-Highlighting im Buch landet. Bilder sammelt eine Registry ein und legt sie einmalig mit passendem Medientyp ab (PNG, JPEG, GIF, SVG, WebP); Links auf Notizen innerhalb desselben Buchs werden zu internen Sprungzielen, Links nach außen zu einfachem Text.
 
 ## Dokumentation
 

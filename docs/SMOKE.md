@@ -1,13 +1,8 @@
 # GUI-Smoke — epub-exporter
 
-Prüfung gegen ein **laufendes** Obsidian. Die vitest-Suite deckt die Rechenlogik ab —
-Spine-Parser, ZIP-Writer, `dom-to-xhtml` gegen einen Fake-DOM. Was sie nicht sieht, ist die
-Naht zum Host: dass **Obsidian selbst** das Markdown rendert, dass der Sidebar-Leaf seinen
-Lebenszyklus überlebt, dass ein Klick beim ersten Mal wirkt. Genau dort lagen die bisher
-teuersten Defekte dieses Plugins (CORE-TEST-02).
+Prüfung gegen ein **laufendes** Obsidian. Die vitest-Suite deckt die Rechenlogik ab — Spine-Parser, ZIP-Writer, `dom-to-xhtml` gegen einen Fake-DOM. Was sie nicht sieht, ist die Naht zum Host: dass **Obsidian selbst** das Markdown rendert, dass der Sidebar-Leaf seinen Lebenszyklus überlebt, dass ein Klick beim ersten Mal wirkt. Genau dort lagen die bisher teuersten Defekte dieses Plugins (CORE-TEST-02).
 
-**Automatisiert seit 2026-08-30** — `npm run smoke:gui`. Von Hand abzuhaken ist hier nichts
-mehr; die Beschreibungen bleiben stehen, weil sie begruenden, was jeder Punkt prueft.
+**Automatisiert seit 2026-08-30** — `npm run smoke:gui`. Von Hand abzuhaken ist hier nichts mehr; die Beschreibungen bleiben stehen, weil sie begruenden, was jeder Punkt prueft.
 
 ## Vorbereitung
 
@@ -18,12 +13,7 @@ npm run smoke:gui -- --port <port>           # Lauf in der Zweitinstanz
 # mit --only <id> ist die Soll-Liste der Teillauf (C0, der Punkt, C1)
 ```
 
-Der Lauf misst im **eigenen Staging-Vault** (`$STAGING_VAULTS_DIR/epub-exporter`), nicht im
-Arbeitsvault. Grund ist nicht Ordnung, sondern Gültigkeit: im Arbeitsvault läuft der
-Store-Build statt des Repo-Stands, und `manifest.version` ist blind dafür — beide tragen
-dieselbe Nummer. Das Prüfmaterial ist das getrackte Fixture unter `docs/images/fixture/`
-(dasselbe, aus dem die README-Bilder entstehen); was darüber hinaus gebraucht wird, legt der
-Treiber deterministisch selbst an und räumt es in den Papierkorb.
+Der Lauf misst im **eigenen Staging-Vault** (`$STAGING_VAULTS_DIR/epub-exporter`), nicht im Arbeitsvault. Grund ist nicht Ordnung, sondern Gültigkeit: im Arbeitsvault läuft der Store-Build statt des Repo-Stands, und `manifest.version` ist blind dafür — beide tragen dieselbe Nummer. Das Prüfmaterial ist das getrackte Fixture unter `docs/images/fixture/` (dasselbe, aus dem die README-Bilder entstehen); was darüber hinaus gebraucht wird, legt der Treiber deterministisch selbst an und räumt es in den Papierkorb.
 
 > [!warning] Zweitinstanz mit eigenem Profil und Port — niemals die reguläre Instanz beenden
 > Der Lauf geht in eine eigene Instanz: Profil `/tmp/obs-test-epub-exporter` (aktuelle `obsidian-*.asar` hineinkopieren, Vault und `"language":"en"` in `obsidian.json` eintragen), `--user-data-dir` und `--remote-debugging-port=<port>` setzen, vorher `lsof -nP -iTCP:<port> -sTCP:LISTEN` prüfen. `--port` ist Pflicht; ohne ihn bricht der Treiber mit Exit 2 ab, statt auf die reguläre Instanz (9222) zu greifen. Vertrauensdialog und Restricted Mode erledigt `bereiteInstanzVor` aus der zentralen Brücke. Ein Quit der regulären Instanz trifft die Sessions, die daran hängen. Vor dem Zugriff gilt der Lock für den eigenen Port (`~/.claude/hooks/obsidian-cdp-lock.py acquire … --port <port>`), danach `release`.
@@ -32,10 +22,7 @@ Treiber deterministisch selbst an und räumt es in den Papierkorb.
 
 ## Prüfpunkte
 
-Jeder Punkt misst den **Effekt**, nicht die Ursache, und steigt über einen plugin-eigenen
-Anker (`.epub-sb-…`) ein — nie über eine nackte Obsidian-Klasse. Der Grund steht in der
-Fallen-Tabelle des Skills: `.view-action` trifft Obsidians eigenen Knopf, `.notice` den
-globalen Toast, in den jedes Plugin im Vault schreibt.
+Jeder Punkt misst den **Effekt**, nicht die Ursache, und steigt über einen plugin-eigenen Anker (`.epub-sb-…`) ein — nie über eine nackte Obsidian-Klasse. Der Grund steht in der Fallen-Tabelle des Skills: `.view-action` trifft Obsidians eigenen Knopf, `.notice` den globalen Toast, in den jedes Plugin im Vault schreibt.
 
 ### Sidebar-Lebenszyklus
 
@@ -72,20 +59,11 @@ globalen Toast, in den jedes Plugin im Vault schreibt.
 | **T2** | Mit einem eingesetzten Provider-**Stub** erscheint der Knopf, ein Klick (200 ms Haltedauer) öffnet `.epub-cover-modal`, und das Prompt-Feld nennt den **Buchtitel** | Prüft unsere Erkennung (Version **und** Form) und die Vorbelegung aus den Metadaten der Notiz. Wäre nur „Dialog geht auf" gemessen, bliebe eine leere Vorbelegung unsichtbar |
 | **T3** | Nach „Erzeugen" liegt die PNG-Datei **im Vault**, `cover:` zeigt darauf, und der eingegebene Text steht als `cover_prompt:` in der Notiz | Die ganze Naht in einem Punkt — und er wartet am **Dateisystem**, nicht am schließenden Dialog: ein Punkt, der nur dessen Verschwinden sieht, wäre auch dann grün, wenn nichts geschrieben wurde |
 
-**Warum ein Stub und kein echter Lauf:** die Bilderzeugung gehört dem Nachbarplugin und setzt
-es installiert voraus — kein Treiber soll an eine fremde Installation gebunden sein. Was **hier**
-falsch sein kann, ist unsere Seite — Erkennung, Sichtbarkeit, die Reihenfolge von Datei und
-Notiz. Genau die misst der Stub, gegen echtes DOM und einen echten Vault. Er wird nach jedem
-Punkt wieder entfernt: ein liegengebliebener Stub ließe **T1** grün aussehen, während er seinen
-Gegenstand nicht mehr berührt.
+**Warum ein Stub und kein echter Lauf:** die Bilderzeugung gehört dem Nachbarplugin und setzt es installiert voraus — kein Treiber soll an eine fremde Installation gebunden sein. Was **hier** falsch sein kann, ist unsere Seite — Erkennung, Sichtbarkeit, die Reihenfolge von Datei und Notiz. Genau die misst der Stub, gegen echtes DOM und einen echten Vault. Er wird nach jedem Punkt wieder entfernt: ein liegengebliebener Stub ließe **T1** grün aussehen, während er seinen Gegenstand nicht mehr berührt.
 
-> Hier stand bis 2026-09-02 zusätzlich „braucht eine GPU und dauert im eingebauten Modus
-> Minuten". Die erste Hälfte stimmt, die zweite ist gemessen falsch: ein echter builtin-Lauf
-> (sd-turbo, 4 Steps) dauert mit warmem Modell **6–7 Sekunden**. Die teure Annahme hatte den
-> echten Lauf länger verhindert, als er gekostet hätte.
+> Hier stand bis 2026-09-02 zusätzlich „braucht eine GPU und dauert im eingebauten Modus Minuten". Die erste Hälfte stimmt, die zweite ist gemessen falsch: ein echter builtin-Lauf (sd-turbo, 4 Steps) dauert mit warmem Modell **6–7 Sekunden**. Die teure Annahme hatte den echten Lauf länger verhindert, als er gekostet hätte.
 
-**Was der Stub per Konstruktion nicht sehen kann, misst `npm run smoke:e2e`** (§ Ende-zu-Ende).
-T1–T3 bleiben, wie sie sind: sie sind die Hälfte, die in **jeden** Durchgang gehört.
+**Was der Stub per Konstruktion nicht sehen kann, misst `npm run smoke:e2e`** (§ Ende-zu-Ende). T1–T3 bleiben, wie sie sind: sie sind die Hälfte, die in **jeden** Durchgang gehört.
 
 ### Buch-Frontmatter einfügen
 
@@ -121,10 +99,7 @@ Die Gegenproben (Mutation am Plugin, Bau, Lauf, Rückbau und Abschlusslauf) sind
 
 ## Ende-zu-Ende über die Plugin-Grenze (`npm run smoke:e2e`)
 
-**Wo zwei Repos je ihre Hälfte prüfen, prüft niemand die Naht.** Unsere Punkte T1–T3 fahren
-gegen einen Stub, der Smoke des Nachbarn ruft seine eigene API selbst auf — beides je für sich
-richtig, und beide überspringen genau die Verbindung. Der Befund steht seit `llm-lab` 0.3.0 in
-der REGISTRY; dieser Lauf ist seine Anwendung auf dieses Repo.
+**Wo zwei Repos je ihre Hälfte prüfen, prüft niemand die Naht.** Unsere Punkte T1–T3 fahren gegen einen Stub, der Smoke des Nachbarn ruft seine eigene API selbst auf — beides je für sich richtig, und beide überspringen genau die Verbindung. Der Befund steht seit `llm-lab` 0.3.0 in der REGISTRY; dieser Lauf ist seine Anwendung auf dieses Repo.
 
 ```bash
 npm run build
@@ -133,16 +108,9 @@ npm run smoke:e2e              # 9 Punkte, Sekunden
 npm run smoke:e2e -- --gpu     # zusätzlich G1: echte Diffusion, ohne jeden Ersatz
 ```
 
-Er ist **kein Teil von `gate` und nicht von `smoke:gui`**: er setzt voraus, was die anderen
-ausdrücklich nicht voraussetzen — `local-image-generator` echt installiert im selben Vault,
-aus dem Nachbar-Repo deployt (nicht aus dem Store: geprüft wird die Naht zum aktuellen Stand).
+Er ist **kein Teil von `gate` und nicht von `smoke:gui`**: er setzt voraus, was die anderen ausdrücklich nicht voraussetzen — `local-image-generator` echt installiert im selben Vault, aus dem Nachbar-Repo deployt (nicht aus dem Store: geprüft wird die Naht zum aktuellen Stand).
 
-**Was echt ist und was nicht.** Echt sind das installierte Nachbarplugin, sein `api`-Objekt,
-unsere Erkennung, jeder Aufruf über die Grenze, die zurückgereichten Bytes, unsere
-Schreibreihenfolge. Ersetzt ist **nur das Rechnen dahinter** (`scripts/mock-a1111.mjs` aus dem
-Nachbar-Repo, vom Treiber selbst gestartet). Der Mock sitzt **hinter** dem Nachbarplugin, nicht
-zwischen ihm und uns — die Naht ist vollständig im Spiel. Wer auch das nicht ersetzt haben
-will, fährt `--gpu`.
+**Was echt ist und was nicht.** Echt sind das installierte Nachbarplugin, sein `api`-Objekt, unsere Erkennung, jeder Aufruf über die Grenze, die zurückgereichten Bytes, unsere Schreibreihenfolge. Ersetzt ist **nur das Rechnen dahinter** (`scripts/mock-a1111.mjs` aus dem Nachbar-Repo, vom Treiber selbst gestartet). Der Mock sitzt **hinter** dem Nachbarplugin, nicht zwischen ihm und uns — die Naht ist vollständig im Spiel. Wer auch das nicht ersetzt haben will, fährt `--gpu`.
 
 | # | Prüfpunkt | Was nur er sehen kann |
 |---|---|---|
@@ -157,31 +125,20 @@ will, fährt `--gpu`.
 | **G1** | `--gpu`: builtin-Engine rechnet wirklich, `loading-model` **und** `generating` kommen an, 512×512 wird angefragt | Der Lauf, in dem nichts mehr ersetzt ist. Braucht die Modell-Assets — die liegen im Cache Storage des Obsidian-**Profils**, nicht im Vault, und `--setup` kann sie nicht herstellen |
 | **N9** | Der Spy ist zurückgebaut | Ein stehengebliebener Wrapper verfälscht still jeden späteren Lauf im selben Fenster — und weil der Konsument Fehler wegfängt, sähe das wie ein Produktfehler aus |
 
-**Der Spy wrappt und reicht durch**, bis in den Callback hinein. Ein Spy, der *ersetzt*, prüft
-wieder nur die eigene Hälfte; einer, der `onProgress` austauscht statt umhüllt, nimmt der
-Oberfläche genau das Signal weg, das N4 messen soll.
+**Der Spy wrappt und reicht durch**, bis in den Callback hinein. Ein Spy, der *ersetzt*, prüft wieder nur die eigene Hälfte; einer, der `onProgress` austauscht statt umhüllt, nimmt der Oberfläche genau das Signal weg, das N4 messen soll.
 
 ## Nicht automatisiert
 
 - **Optik und Anmutung** („sieht gut aus", „fühlt sich flüssig an") — bleibt Hand-Runde.
-- **Drag-and-drop mit der Maus.** `Alt+↑/↓` und Ziehen sind zwei Wege zu **einer** Wirkung
-  (`reorderSpine`); R1–R3 messen die Wirkung. Eine echte HTML5-Drag-Sequenz nachzustellen
-  prüfte den Browser, nicht das Plugin.
-- **Das Ordner-Kontextmenü** („Ordner als Buch importieren"). Mit vier gemessenen Wegen nicht
-  ansteuerbar — siehe `docs/images/README.md`. Bleibt Handarbeit.
-- **Fremde Code-Block-Plugins.** E3 prüft den Guard gegen Obsidians eigenen Renderer; ob ein
-  konkretes Fremd-Plugin ihn aushebelt, zeigt nur ein Vault, in dem es installiert ist.
+- **Drag-and-drop mit der Maus.** `Alt+↑/↓` und Ziehen sind zwei Wege zu **einer** Wirkung (`reorderSpine`); R1–R3 messen die Wirkung. Eine echte HTML5-Drag-Sequenz nachzustellen prüfte den Browser, nicht das Plugin.
+- **Das Ordner-Kontextmenü** („Ordner als Buch importieren"). Mit vier gemessenen Wegen nicht ansteuerbar — siehe `docs/images/README.md`. Bleibt Handarbeit.
+- **Fremde Code-Block-Plugins.** E3 prüft den Guard gegen Obsidians eigenen Renderer; ob ein konkretes Fremd-Plugin ihn aushebelt, zeigt nur ein Vault, in dem es installiert ist.
 
 ## Was die Gegenprobe gelehrt hat (2026-08-30)
 
-**Ein grüner Smoke beweist nichts, solange er nie rot war** — und der erste Versuch einer
-Gegenprobe blieb hier **12/12 grün, obwohl der Fix ausgebaut war**. S4 hatte seinen
-Gegenstand nie berührt.
+**Ein grüner Smoke beweist nichts, solange er nie rot war** — und der erste Versuch einer Gegenprobe blieb hier **12/12 grün, obwohl der Fix ausgebaut war**. S4 hatte seinen Gegenstand nie berührt.
 
-Ursache war nicht der Prüfpunkt, sondern die zentrale Brücke: `clickReal` schickte
-`mousePressed` und `mouseReleased` **ohne Pause**. Das ist schneller als der asynchrone
-Rerender (`await bridge.snapshot()` ist echtes I/O), also überlebte der Knopf einen Klick,
-den er im Gebrauch nicht überlebt. Nachgemessen bei ausgebautem Fix:
+Ursache war nicht der Prüfpunkt, sondern die zentrale Brücke: `clickReal` schickte `mousePressed` und `mouseReleased` **ohne Pause**. Das ist schneller als der asynchrone Rerender (`await bridge.snapshot()` ist echtes I/O), also überlebte der Knopf einen Klick, den er im Gebrauch nicht überlebt. Nachgemessen bei ausgebautem Fix:
 
 | Haltedauer | Knopf lebt bei `mouseup` | Export ausgelöst |
 |---|---|---|
@@ -189,11 +146,7 @@ den er im Gebrauch nicht überlebt. Nachgemessen bei ausgebautem Fix:
 | 150 ms | nein | nein |
 | 400 ms | nein | nein |
 
-`clickReal` hat deshalb seit `obsidian-plugins`/2026-08-30 einen dritten Parameter
-`haltenMs` (Default 0, rückwärtskompatibel). **Wer einen Knopf prüft, dessen Ansicht sich
-selbst neu zeichnet, setzt ihn.** Die Verallgemeinerung, die über diesen Fall hinausgeht:
-ein Treiber, der eine Eingabe *schneller* ausführt, als ein Mensch sie ausführen kann, misst
-einen Pfad, den es im Gebrauch nicht gibt.
+`clickReal` hat deshalb seit `obsidian-plugins`/2026-08-30 einen dritten Parameter `haltenMs` (Default 0, rückwärtskompatibel). **Wer einen Knopf prüft, dessen Ansicht sich selbst neu zeichnet, setzt ihn.** Die Verallgemeinerung, die über diesen Fall hinausgeht: ein Treiber, der eine Eingabe *schneller* ausführt, als ein Mensch sie ausführen kann, misst einen Pfad, den es im Gebrauch nicht gibt.
 
 ## Durchläufe
 
@@ -208,9 +161,4 @@ einen Pfad, den es im Gebrauch nicht gibt.
 |---|---|---|---|---|---|
 | 2026-09-02 | 1.13.7 | 0.4.0 (deployt) | LIG 0.11.0 (deployt) | **10/10** (mit `--gpu`) | ✅ drei, jede einzeln gültig — `recheck()`-Zweig aus `ensureImageApiReady` ausgebaut → nur **N2** rot; `sizes.length > 1` zu `>= 1` aufgeweicht → nur **N7** rot; Readiness-Vorprüfung in `main.ts` ausgebaut → nur **N8** rot |
 
-Nebenbefund des ersten Laufs, der einen Prüfpunkt gehärtet hat: die Gegenprobe zu N7 meldete
-**zwei** Auswahlfelder, wo höchstens eines entstehen kann. Der Punkt las mit
-`querySelector(".epub-cover-modal")` einen von womöglich mehreren Dialogen im DOM und
-summierte darüber. Er zählt die Dialoge jetzt mit und wird rot, wenn es nicht genau einer ist
-— ein Prüfpunkt, dessen Ergebnis von Resten eines früheren Punktes abhängt, misst nicht, was
-er behauptet.
+Nebenbefund des ersten Laufs, der einen Prüfpunkt gehärtet hat: die Gegenprobe zu N7 meldete **zwei** Auswahlfelder, wo höchstens eines entstehen kann. Der Punkt las mit `querySelector(".epub-cover-modal")` einen von womöglich mehreren Dialogen im DOM und summierte darüber. Er zählt die Dialoge jetzt mit und wird rot, wenn es nicht genau einer ist — ein Prüfpunkt, dessen Ergebnis von Resten eines früheren Punktes abhängt, misst nicht, was er behauptet.
