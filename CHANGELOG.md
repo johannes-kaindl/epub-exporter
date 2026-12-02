@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [0.10.0] — 2026-12-02
+
 ### Changed
 - **Requires Obsidian 1.15.1 or newer** (before: 1.8.7). The settings tab is drawn from its declarative definitions only, and the "Custom folder" row appears when the output destination is "Custom folder" (before, it was always listed).
 - Pictures inside the EPUB are stored as `media/<content hash>.<ext>` (before: `images/img-NN.<ext>`): a picture used twice is packed once, and the media type is read from the file's content, so a JPEG named `.png` is declared as a JPEG.
