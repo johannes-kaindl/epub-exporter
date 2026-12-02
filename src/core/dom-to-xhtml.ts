@@ -17,6 +17,7 @@ const BLOCK = new Set([
   "table", "thead", "tbody", "tr", "th", "td", "hr",
 ]);
 const INLINE = new Set(["em", "strong", "del", "s", "b", "i", "code", "sup", "sub", "span", "br"]);
+const HEADINGS = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
 // Generic containers: unwrap (serialize children, drop the wrapper). Includes the common
 // HTML5 sectioning/figure wrappers so a wrapped <img>/<a> is not lost to textContent.
 const UNWRAP = new Set([
@@ -121,9 +122,11 @@ function serializeNode(node: Node, ctx: RenderContext): string {
 
   if (BLOCK.has(tag) || INLINE.has(tag)) {
     if (VOID.has(tag)) return `<${tag}/>`;
-    // A note embed sits in a paragraph as a span with headings and paragraphs inside (p > span > h1): the reader rejects a block
-    // inside p or inside an inline element, so such a wrapper is split around its block children instead of nesting them.
+    // The reader rejects a block inside p, inside an inline element or inside a heading, so such a wrapper is split around its
+    // block children instead of nesting them. The kit's freeze step does this for note embeds in p and inline elements only
+    // (measured with EPUBCheck, 2026-12-02); this covers headings and any other block a renderer or plugin puts there.
     if ((tag === "p" || INLINE.has(tag)) && emitsBlock(el)) return splitAroundBlocks(el, tag, ctx);
+    if (HEADINGS.has(tag) && Array.from(el.childNodes).some(emitsBlock)) return splitAroundBlocks(el, tag, ctx);
     return `<${tag}${serializeAttrs(el, tag)}>${serializeChildren(el, ctx)}</${tag}>`;
   }
 

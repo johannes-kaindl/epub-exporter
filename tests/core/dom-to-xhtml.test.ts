@@ -207,6 +207,16 @@ describe("domToXhtml — embedded note inside a paragraph", () => {
     expect(out).toBe("<p>a <span>Bild</span> b</p>");
   });
 
+  it("splits a heading around an embedded note (EPUBCheck RSC-005: no block inside h1–h6)", () => {
+    const out = domToXhtml(domOf('<h2>Titel <div class="internal-embed markdown-embed"><div class="markdown-embed-content"><h1>Z</h1><p>x</p></div></div></h2>'), ctx());
+    expect(out).toBe("<h2>Titel </h2><h1>Z</h1><p>x</p>");
+    expect(blockInPhrasing(out)).toEqual([]);
+  });
+
+  it("leaves an ordinary and an empty heading as they are", () => {
+    expect(domToXhtml(domOf("<h2>a <em>b</em></h2><h3></h3>"), ctx())).toBe("<h2>a <em>b</em></h2><h3></h3>");
+  });
+
   it("counts a callout inside an embed as a block", () => {
     const out = domToXhtml(domOf('<p><span class="internal-embed"><div class="callout" data-callout="note"><div class="callout-title">T</div></div></span></p>'), ctx());
     expect(blockInPhrasing(out)).toEqual([]);
