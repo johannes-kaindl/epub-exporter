@@ -5,6 +5,7 @@ import { ConsolidatePlan, ChapterMode, ConsolidateInput, AssetMode, ResolvedImag
 import { extractImageRefs, rewriteImageRefs } from "../core/image-refs";
 import { parseEmbedSpine } from "../core/spine-parser";
 import { parseBookMetadata, isBookNote, setCoverPath, stripFrontmatter } from "../core/frontmatter";
+import { resolveLinkTarget } from "../vendor/kit-obsidian/resolve-link";
 
 export interface ConsolidatePort {
   createFolder(path: string): Promise<void>;
@@ -167,8 +168,8 @@ export async function gatherConsolidateInput(
       if (!c.sourcePath || !c.dest) continue;
       const cbody = stripFrontmatter(await app.vault.read(c.dest));
       c.imageRefs = extractImageRefs(cbody).map((raw) => {
-        const dest = app.metadataCache.getFirstLinkpathDest(raw, c.sourcePath as string);
-        return { raw, resolvedPath: dest instanceof TFile ? dest.path : null };
+        const hit = resolveLinkTarget(app, raw, c.sourcePath as string, { exactPath: true });
+        return { raw, resolvedPath: hit.ok ? hit.file.path : null };
       });
     }
   }
@@ -178,9 +179,8 @@ export async function gatherConsolidateInput(
   if (assetMode !== "none") {
     const meta = parseBookMetadata(fm, { fallbackTitle: bookFile.basename, defaultLanguage });
     if (meta.coverImagePath) {
-      const inner = meta.coverImagePath.replace(/!?\[\[([^\]]+)\]\]/, "$1").split("|")[0].split("#")[0].trim();
-      const dest = app.metadataCache.getFirstLinkpathDest(inner, bookFile.path);
-      coverPath = dest instanceof TFile ? dest.path : null;
+      const hit = resolveLinkTarget(app, meta.coverImagePath, bookFile.path, { exactPath: true });
+      coverPath = hit.ok ? hit.file.path : null;
     }
   }
 
