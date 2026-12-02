@@ -1,4 +1,4 @@
-// vendored from code-kit@0.91.1, src/ts/pure/name-order.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.97.0, src/ts/pure/name-order.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** The naming rule that turns a file or folder name into an order, a title and a hidden flag: `01 - Intro` is chapter 1 titled
  *  "Intro", `1.10 Foo` sorts behind `1.2 Foo`, `0 - Notes` is hidden. String logic only; the caller strips the extension and
  *  decides whether the rule is on at all (a setting) — with it off, the full name is the title and the order is the caller's own.
@@ -112,4 +112,27 @@ export function compareCodePoints(a: string, b: string): number {
     j += y > 0xffff ? 2 : 1;
   }
   return i < a.length ? 1 : j < b.length ? -1 : 0;
+}
+
+const MD_EXT = /\.md$/i;
+
+/** The name rule of one path segment; the last segment loses its `.md`. */
+function segmentRule(segment: string, last: boolean): OrderedName {
+  return parseOrderedName((last ? segment.replace(MD_EXT, "") : segment).normalize("NFC"));
+}
+
+/** Orders two `/`-separated paths segment by segment by the naming rule ({@link compareOrderedNames}; the last segment without `.md`), and when every common
+ *  segment is equal by the whole path in NFC by code point ({@link compareCodePoints}), so the answer never depends on the input order or the locale:
+ *  `a/9 C.md` < `a/10 B.md` < `a/y.md` < `b/x.md`. A path that is a prefix of the other comes first. Order of unrelated paths, not of tree entries: the tree of
+ *  `folder-tree` ranks its entries by an order field first and by their own path as the last tie-break, and does not call this.
+ *  Origin: hypertext-exporter `src/core/mention-order.ts:14` (`comparePaths`, private), lifted unchanged in behaviour (Welle 40, ck40a, order 27). */
+export function compareOrderedPaths(a: string, b: string): number {
+  const x = a.split("/");
+  const y = b.split("/");
+  const common = Math.min(x.length, y.length);
+  for (let i = 0; i < common; i++) {
+    const byName = compareOrderedNames(segmentRule(x[i] ?? "", i === x.length - 1), segmentRule(y[i] ?? "", i === y.length - 1));
+    if (byName !== 0) return byName;
+  }
+  return compareCodePoints(a.normalize("NFC"), b.normalize("NFC"));
 }

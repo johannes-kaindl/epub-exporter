@@ -3,13 +3,15 @@ import { Plugin, Notice, TFile, TFolder, Menu, getLanguage, normalizePath, Works
 import { isInFolder } from "./vendor/kit/folder-scope";
 import { assembleBook, BookSource, type ChapterRenderFinding } from "./obsidian/book-assembler";
 import { buildEpub } from "./core/epub-builder";
-import { createAssemblerDeps, renderFindingMessage } from "./obsidian/deps";
+import { createAssemblerDeps } from "./obsidian/deps";
+import { renderNoteFindingMessage } from "./vendor/kit-obsidian/render-note-strings";
 import { writeEpub } from "./obsidian/output";
 import { sanitizeBase } from "./core/output-path";
 import { EpubSettingTab } from "./obsidian/settings-tab";
+import { installUpdateOnShow } from "./vendor/kit-obsidian/settings_walker";
 import { coerceSettings, EpubExporterSettings, toFolderBookOptions } from "./obsidian/settings";
 import { registerI18n } from "./i18n/strings";
-import { pickLang, setLang, t } from "./vendor/kit/i18n";
+import { getLang, pickLang, setLang, t } from "./vendor/kit/i18n";
 import { vaultDirname } from "./vendor/kit/vault-path";
 import { EpubHubView, VIEW_TYPE_EPUB_HUB, resolveTargetFile, SidebarBridge } from "./obsidian/hub-view";
 import { NO_COPY_TEXT } from "./obsidian/sidebar-render";
@@ -18,7 +20,9 @@ import { planWorkCopy, workCopyPath } from "./core/work-copy";
 import { collectVaultEntries, createWorkCopyPort, executeWorkCopy } from "./obsidian/work-copy";
 import { buildConsolidatePlan } from "./core/consolidate-plan";
 import { createConsolidatePort, gatherConsolidateInput, executeConsolidatePlan, ConsolidatePort } from "./obsidian/consolidate";
-import { createImportPort, folderMdBasenames, executeImport } from "./obsidian/import";
+import { createImportPort, folderMdBasenames, executeImport, type ImportResult } from "./obsidian/import";
+import { openNote } from "./vendor/kit-obsidian/open-note";
+import { openSidebarView } from "./vendor/kit-obsidian/sidebar-view";
 import { buildImportPlan } from "./core/import-plan";
 import { ConsolidateModal } from "./obsidian/consolidate-modal";
 import { CoverModal } from "./obsidian/cover-modal";
@@ -35,13 +39,6 @@ import {
 } from "./core/frontmatter";
 import { splitFrontmatter } from "./vendor/kit/frontmatter";
 
-// Defensive feature-detect: getAvailablePathForAttachment is in the installed obsidian
-// typings, but this narrow interface guards hosts older than minAppVersion (1.8.7),
-// where the method may not exist at runtime.
-interface FileManagerExt {
-  getAvailablePathForAttachment?: (filename: string, sourcePath: string) => Promise<string>;
-}
-
 function readObsidianLocale(): string | null {
   try { return getLanguage(); } catch { return null; }
 }
@@ -57,7 +54,10 @@ export default class EpubExporterPlugin extends Plugin {
     setLang(pickLang(readObsidianLocale()));
     await this.loadSettings();
 
-    this.addSettingTab(new EpubSettingTab(this.app, this));
+    const settingTab = new EpubSettingTab(this.app, this);
+    this.addSettingTab(settingTab);
+    // The cover row says whether the image provider is there: that is another plugin's state, so the list is read again whenever the tab shows.
+    this.register(installUpdateOnShow(settingTab));
 
     // Ribbon opens the sidebar (spec §5.1 "per Ribbon erreichbar", matching the
     // sibling hub plugins). Export lives on the command, the sidebar button, and
@@ -195,21 +195,19 @@ export default class EpubExporterPlugin extends Plugin {
     await this.refreshHub();
   }
 
-  // Whether a vault path belongs to what the sidebar previews: the selected folder, and its working copy.
-  private affectsSelectedFolder(path: string): boolean {
+  // What the sidebar previews and therefore watches: the selected folder and its working copy; nothing without a selection.
+  private previewedFolders(): string[] {
     const selection = this.folderSelection;
-    if (selection === null) return false;
-    const within = (root: string): boolean => isInFolder(path, root, { self: true });
-    if (within(selection)) return true;
+    if (selection === null) return [];
     const copy = workCopyPath(this.settings.workDir, selection);
-    return copy.ok && within(copy.path);
+    return copy.ok ? [selection, copy.path] : [selection];
   }
 
   // The selection is a vault path, and a rename or move of the folder (or of one above it) changes it: carry it over, not clear it.
   private followRename(oldPath: string, newPath: string): void {
     const selection = this.folderSelection;
     if (selection === null) return;
-    if (selection === oldPath || selection.startsWith(`${oldPath}/`)) {
+    if (isInFolder(selection, oldPath, { self: true })) {
       this.folderSelection = `${newPath}${selection.slice(oldPath.length)}`;
     }
   }
@@ -273,7 +271,8 @@ export default class EpubExporterPlugin extends Plugin {
   private showRenderFindings(renderFindings: ChapterRenderFinding[]): void {
     if (renderFindings.length === 0) return;
     console.warn("EPUB Exporter: render findings", renderFindings);
-    for (const r of renderFindings.slice(0, 3)) new Notice(t("notice.renderFinding", r.notePath, renderFindingMessage(r.finding, t)));
+    const lang = getLang() === "de" ? "de" : "en";
+    for (const r of renderFindings.slice(0, 3)) new Notice(t("notice.renderFinding", r.notePath, renderNoteFindingMessage(r.finding, { lang })));
     if (renderFindings.length > 3) new Notice(t("notice.renderFindingsMore", renderFindings.length - 3));
   }
 
@@ -290,11 +289,7 @@ export default class EpubExporterPlugin extends Plugin {
 
   private async attachmentPathFor(sourcePath: string, baseName: string): Promise<string> {
     const safeBaseName = sanitizeBase(baseName);
-    const fm = this.app.fileManager as unknown as FileManagerExt;
-    if (typeof fm.getAvailablePathForAttachment === "function") {
-      return normalizePath(await fm.getAvailablePathForAttachment(`${safeBaseName}.epub`, sourcePath));
-    }
-    return normalizePath(`${safeBaseName}.epub`);
+    return normalizePath(await this.app.fileManager.getAvailablePathForAttachment(`${safeBaseName}.epub`, sourcePath));
   }
 
   private async insertFrontmatterFor(file: TFile | null): Promise<void> {
@@ -475,18 +470,24 @@ export default class EpubExporterPlugin extends Plugin {
     const basenames = folderMdBasenames(this.app, folder.path);
     if (basenames.length === 0) { new Notice(t("notice.importEmpty")); return; }
     const plan = buildImportPlan(folder.name, basenames, this.settings.defaultLanguage);
-    const res = await executeImport(createImportPort(this.app), folder.path, plan);
+    let res: ImportResult;
+    try {
+      res = await executeImport(createImportPort(this.app), folder.path, plan);
+    } catch (e) {
+      console.error("EPUB Exporter: import failed", e);
+      new Notice(t("notice.importFailed"));
+      return;
+    }
     if (!res.created) { new Notice(t("notice.importExists")); return; }
     new Notice(t("notice.imported", res.notePath));
-    const created = this.app.vault.getFileByPath(res.notePath);
-    if (created) void this.app.workspace.getLeaf(false).openFile(created);
+    await openNote(this.app, res.notePath);
   }
 
   private makeBridge(): SidebarBridge {
     return {
       snapshot: () => this.snapshotForSidebar(),
       canGenerateCover: () => readImageApi(this.app) !== null,
-      affectsFolder: (path) => this.affectsSelectedFolder(path),
+      previewedFolders: () => this.previewedFolders(),
       handlers: {
         onFolderExport: () => this.exportSelectedFolder(),
         onFolderToggleWorkCopy: () => { void this.toggleWorkCopy(); },
@@ -554,11 +555,6 @@ export default class EpubExporterPlugin extends Plugin {
   }
 
   async openHub(): Promise<void> {
-    const { workspace } = this.app;
-    const existing = workspace.getLeavesOfType(VIEW_TYPE_EPUB_HUB);
-    const leaf = existing[0] ?? workspace.getRightLeaf(false);
-    if (!leaf) return;
-    if (existing.length === 0) await leaf.setViewState({ type: VIEW_TYPE_EPUB_HUB, active: true });
-    void workspace.revealLeaf(leaf);
+    await openSidebarView(this.app.workspace, VIEW_TYPE_EPUB_HUB);
   }
 }

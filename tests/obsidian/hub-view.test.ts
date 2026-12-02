@@ -1,13 +1,14 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { App } from "obsidian";
 import { MarkdownView, TFile, WorkspaceLeaf } from "../mocks/obsidian";
 import { resolveTargetFile, EpubHubView } from "../../src/obsidian/hub-view";
 import type { SidebarSnapshot } from "../../src/core/sidebar-model";
+import { WATCH_FOLDER_DELAY_MS } from "../../src/vendor/kit-obsidian/watch-folder";
 
 function appWithLeaf(leafView: unknown): App {
   return {
     workspace: {
-      rootSplit: {},
+      getActiveViewOfType: () => null,
       getMostRecentLeaf: () => (leafView === null ? null : { view: leafView }),
     },
   } as unknown as App;
@@ -452,15 +453,21 @@ describe("EpubHubView · Live-Refresh (M2)", () => {
     f.path = targetPath;
     md.file = f;
 
-    const registered: Record<string, (arg: unknown) => void> = {};
+    // Every listener of one event: the view listens to "changed" for the note on screen and, through the kit watch, for the previewed folder.
+    const listeners: Record<string, Array<(arg: unknown) => void>> = {};
+    const registered = new Proxy({} as Record<string, (arg: unknown) => void>, {
+      get: (_t, key: string) => (arg: unknown) => { for (const fn of listeners[key] ?? []) fn(arg); },
+    });
+    const listen = (key: string, fn: (arg: unknown) => void) => { (listeners[key] ??= []).push(fn); return {}; };
     const app = {
       workspace: {
-        rootSplit: {},
+        getActiveViewOfType: () => null,
         getMostRecentLeaf: () => ({ view: md }),
-        on: (ev: string, fn: (arg: unknown) => void) => { registered[`ws:${ev}`] = fn; return {}; },
+        onLayoutReady: (cb: () => void) => cb(),
+        on: (ev: string, fn: (arg: unknown) => void) => listen(`ws:${ev}`, fn),
       },
       metadataCache: {
-        on: (ev: string, fn: (arg: unknown) => void) => { registered[`mc:${ev}`] = fn; return {}; },
+        on: (ev: string, fn: (arg: unknown) => void) => listen(`mc:${ev}`, fn),
       },
       vault: { on: () => ({}) }, // the folder preview listens here; this fixture has no folder selection
     };
@@ -506,7 +513,7 @@ describe("EpubHubView · Live-Refresh (M2)", () => {
 describe("EpubHubView · Ordnermodus folgt dem Vault", () => {
   type Cb = (...args: unknown[]) => void;
   // A fake app that records the callbacks the view registers, per event source and name.
-  function mount(opts: { affects?: (path: string) => boolean; snaps?: SidebarSnapshot[] } = {}) {
+  function mount(opts: { folders?: string[]; snaps?: SidebarSnapshot[] } = {}) {
     const listeners = new Map<string, Cb[]>();
     const source = (name: string) => ({
       on: (ev: string, cb: Cb) => {
@@ -516,7 +523,7 @@ describe("EpubHubView · Ordnermodus folgt dem Vault", () => {
       },
     });
     const app = {
-      workspace: { ...source("workspace"), rootSplit: {}, getMostRecentLeaf: () => null },
+      workspace: { ...source("workspace"), getActiveViewOfType: () => null, getMostRecentLeaf: () => null, onLayoutReady: (cb: () => void) => cb() },
       vault: source("vault"),
       metadataCache: source("metadataCache"),
     };
@@ -524,21 +531,23 @@ describe("EpubHubView · Ordnermodus folgt dem Vault", () => {
     const snaps: SidebarSnapshot[] = opts.snaps ?? [{ kind: "folder", title: "docs", chapters: [] }];
     const bridge = {
       snapshot: async () => snaps[Math.min(calls++, snaps.length - 1)],
-      ...(opts.affects ? { affectsFolder: opts.affects } : {}),
+      ...(opts.folders ? { previewedFolders: () => opts.folders as string[] } : {}),
       handlers: { onExport: () => {}, onInsertFrontmatter: () => {}, onConsolidate: () => {}, onReorder: () => {} },
     };
     const view = new EpubHubView(new WorkspaceLeaf() as never, bridge);
     (view as unknown as { app: unknown }).app = app;
     const fire = async (key: string, ...args: unknown[]) => {
       for (const cb of listeners.get(key) ?? []) cb(...args);
-      await new Promise((r) => setTimeout(r, 0));
+      await vi.advanceTimersByTimeAsync(WATCH_FOLDER_DELAY_MS); // the kit watch gathers a burst before it calls back
     };
     return { view, fire, snapshotCalls: () => calls, listeners };
   }
-  const under = (path: string) => path.startsWith("docs/");
+  const folders = ["docs"];
+  beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal("window", globalThis); });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
   it.each(["create", "delete"])("re-reads the preview when a file is %sd under the folder", async (ev) => {
-    const { view, fire, snapshotCalls } = mount({ affects: under });
+    const { view, fire, snapshotCalls } = mount({ folders });
     await view.onOpen();
     const before = snapshotCalls();
     await fire(`vault:${ev}`, { path: "docs/a.md" });
@@ -546,7 +555,7 @@ describe("EpubHubView · Ordnermodus folgt dem Vault", () => {
   });
 
   it("re-reads on a rename into, out of, or inside the folder, judged by the old and the new path", async () => {
-    const { view, fire, snapshotCalls } = mount({ affects: under });
+    const { view, fire, snapshotCalls } = mount({ folders });
     await view.onOpen();
     let n = snapshotCalls();
     await fire("vault:rename", { path: "docs/neu.md" }, "docs/alt.md"); // inside
@@ -558,17 +567,18 @@ describe("EpubHubView · Ordnermodus folgt dem Vault", () => {
   });
 
   it("ignores events outside the folder", async () => {
-    const { view, fire, snapshotCalls } = mount({ affects: under });
+    const { view, fire, snapshotCalls } = mount({ folders });
     await view.onOpen();
     const before = snapshotCalls();
     await fire("vault:create", { path: "anderswo/a.md" });
+    await fire("vault:create", { path: "docs2/a.md" }); // a name that only starts the same
     await fire("vault:delete", { path: "anderswo/a.md" });
     await fire("vault:rename", { path: "anderswo/b.md" }, "anderswo/a.md");
     expect(snapshotCalls()).toBe(before);
   });
 
   it("re-reads when a note under the folder changes (a heading or a chapter_title is a page title)", async () => {
-    const { view, fire, snapshotCalls } = mount({ affects: under });
+    const { view, fire, snapshotCalls } = mount({ folders });
     await view.onOpen();
     const before = snapshotCalls();
     await fire("metadataCache:changed", { path: "docs/a.md" });
@@ -578,7 +588,7 @@ describe("EpubHubView · Ordnermodus folgt dem Vault", () => {
   });
 
   it("is deaf to vault events when the bridge has no folder selection to ask", async () => {
-    const { view, fire, snapshotCalls } = mount(); // no affectsFolder
+    const { view, fire, snapshotCalls } = mount(); // no previewedFolders
     await view.onOpen();
     const before = snapshotCalls();
     await fire("vault:create", { path: "docs/a.md" });
@@ -587,7 +597,7 @@ describe("EpubHubView · Ordnermodus folgt dem Vault", () => {
   });
 
   it("an unchanged model does not rebuild the DOM after a vault event (a button keeps its one click)", async () => {
-    const { view, fire } = mount({ affects: under }); // the same snapshot every time
+    const { view, fire } = mount({ folders }); // the same snapshot every time
     await view.onOpen();
     const first = (view.contentEl as unknown as { children: unknown[] }).children;
     await fire("vault:create", { path: "docs/a.md" });
@@ -603,7 +613,7 @@ describe("EpubHubView · Ordnermodus folgt dem Vault", () => {
       workCopy: { available: false, reason: "no-workdir" } as const,
     });
     const { view, fire } = mount({
-      affects: under,
+      folders,
       snaps: [
         { kind: "folder", title: "docs", chapters: [], folder: preview([row("Alt")]) },
         { kind: "folder", title: "docs", chapters: [], folder: preview([row("Neu")]) },

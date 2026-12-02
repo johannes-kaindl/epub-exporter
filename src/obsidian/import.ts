@@ -1,23 +1,17 @@
-// src/obsidian/import.ts
 import { App, TFile, stringifyYaml } from "obsidian";
 import { ImportPlan } from "../core/import-plan";
+import { createNote, type CreateNoteResult } from "../vendor/kit-obsidian/create-note";
 
 export interface ImportPort {
-  exists(path: string): Promise<boolean>;
-  createNote(path: string, content: string): Promise<void>;
+  /** Creates `<folder>/<name>.md`; an occupied name creates nothing (`code: "exists"`). */
+  createNote(folder: string, name: string, content: string): Promise<CreateNoteResult>;
 }
 
 export function createImportPort(app: App): ImportPort {
   return {
-    async exists(path) {
-      return app.vault.getAbstractFileByPath(path) !== null;
-    },
-    async createNote(path, content) {
-      await app.vault.create(path, content);
-    },
+    createNote: (folder, name, content) => createNote(app, { folder, name, content, caller: "epub-exporter", ifExists: "reject" }),
   };
 }
-
 // List the .md basenames directly inside a folder (for buildImportPlan).
 export function folderMdBasenames(app: App, folderPath: string): string[] {
   const folder = app.vault.getFolderByPath(folderPath);
@@ -29,15 +23,16 @@ export function folderMdBasenames(app: App, folderPath: string): string[] {
 
 export interface ImportResult { created: boolean; notePath: string; }
 
+/** Creates the book note of a folder. An existing one is left as it is (`created: false`); any other failure throws. */
 export async function executeImport(
   port: ImportPort,
   folderPath: string,
   plan: ImportPlan
 ): Promise<ImportResult> {
-  const notePath = `${folderPath}/${plan.bookNoteName}`;
-  if (await port.exists(notePath)) return { created: false, notePath };
   const yaml = stringifyYaml(plan.frontmatter).trimEnd();
   const content = `---\n${yaml}\n---\n\n${plan.body}\n`;
-  await port.createNote(notePath, content);
-  return { created: true, notePath };
+  const result = await port.createNote(folderPath, plan.bookNoteName.replace(/\.md$/, ""), content);
+  if (result.ok) return { created: true, notePath: result.path };
+  if (result.code === "exists") return { created: false, notePath: result.path };
+  throw new Error(result.message);
 }

@@ -200,6 +200,10 @@ export class TFolder {
 
 export class MarkdownView {
   file: TFile | null = null;
+  editor: unknown = {};
+  getMode(): string {
+    return "source";
+  }
 }
 
 export class WorkspaceLeaf {
@@ -217,6 +221,7 @@ export class ItemView {
     this.containerEl.children = [makeFakeEl(), this.contentEl];
   }
   registerEvent(): void {}
+  register(): void {}
   getViewType(): string {
     return "";
   }
@@ -235,6 +240,7 @@ export class Plugin {
   saveCalls = 0;
   constructor(public app: unknown = {}, public manifest: unknown = {}) {}
   addSettingTab(): void {}
+  register(): void {}
   addRibbonIcon(): FakeEl {
     return makeFakeEl();
   }

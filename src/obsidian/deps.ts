@@ -1,15 +1,43 @@
 // src/obsidian/deps.ts
-import { App, TAbstractFile, TFile, TFolder, normalizePath } from "obsidian";
-import { withRenderedNote, type RenderNoteFinding, type RenderNoteOptions } from "../vendor/kit-obsidian/render-note";
-import { AssemblerDeps, NoteData } from "./book-assembler";
-import { ImageSource } from "../core/image-registry";
+import { App, TFile, TFolder } from "obsidian";
+import { withRenderedNote, type RenderNoteOptions } from "../vendor/kit-obsidian/render-note";
+import { AssemblerDeps, ImageSource, NoteData } from "./book-assembler";
+import { resolveLinkTarget } from "../vendor/kit-obsidian/resolve-link";
+import { dataUrlToBytes } from "../vendor/kit/data-url";
+import { freezeRenderedDom, type ExportFreezePorts } from "../vendor/kit/export-freeze";
 import { extractCodeBlocks } from "../core/code-blocks";
 import { stripFrontmatter } from "../core/frontmatter";
 
 /** Overrides for the kit renderer — tests pass a fake document and ports; the plugin passes nothing. */
 export type RenderOverrides = Partial<Pick<RenderNoteOptions, "doc" | "ports" | "cacheTimeoutMs" | "settle">>;
 
-export function createAssemblerDeps(app: App, renderOverrides: RenderOverrides = {}): AssemblerDeps {
+/** The bytes of a base64 `data:` picture; `null` for any other form. */
+function inlineImage(src: string): ImageSource | null {
+  const mediaType = src.slice("data:".length, src.search(/[;,]/)).toLowerCase();
+  try {
+    return { data: dataUrlToBytes(src), path: "inline", mediaType };
+  } catch {
+    return null;
+  }
+}
+
+const withoutQuery = (url: string): string => url.split("?")[0] ?? url;
+
+/** The vault file a renderer resource URL points to. Several files may carry the same name, so the name only narrows the
+ *  search: the file whose own resource URL is the one in the page wins. Without such a file, Obsidian's reading of the name. */
+function fileBehindResourceUrl(app: App, src: string, sourcePath: string): TFile | null {
+  const wanted = withoutQuery(src);
+  let name = wanted.slice(wanted.lastIndexOf("/") + 1);
+  try { name = decodeURIComponent(name); } catch { /* a stray % stays as written */ }
+  const named = app.metadataCache.getFirstLinkpathDest(name, sourcePath);
+  if (named && withoutQuery(app.vault.getResourcePath(named)) === wanted) return named;
+  return app.vault.getFiles().find((f) => f.name === name && withoutQuery(app.vault.getResourcePath(f)) === wanted) ?? named;
+}
+
+/** The element factory of `freezeRenderedDom` (Obsidian's global `createEl`); a test passes its own. */
+const FREEZE_PORTS: ExportFreezePorts = { createEl: (tag) => createEl(tag) };
+
+export function createAssemblerDeps(app: App, renderOverrides: RenderOverrides = {}, freezePorts: ExportFreezePorts = FREEZE_PORTS): AssemblerDeps {
   return {
     async renderMarkdown(markdown, sourcePath, use) {
       // Pull fenced code out BEFORE rendering (other plugins' post-processors would
@@ -17,8 +45,12 @@ export function createAssemblerDeps(app: App, renderOverrides: RenderOverrides =
       const { markdown: stripped, codes } = extractCodeBlocks(markdown);
       // Kit renderer: host attached to the document (Mermaid and callout icons draw), deadline, settle rule,
       // and a wait for the metadata cache of section embeds (`![[X#Heading]]` right after X was created or changed).
-      return withRenderedNote({ app, markdown: stripped, sourcePath, ...renderOverrides }, ({ root, findings }) =>
-        use({ root, codes, findings }));
+      return withRenderedNote({ app, markdown: stripped, sourcePath, ...renderOverrides }, ({ root, findings }) => {
+        // Freeze for a static page: a canvas becomes a picture, controls fall, note embeds become blocks the reader accepts.
+        const frozen = freezeRenderedDom(root, freezePorts);
+        const dropped = frozen.findings.filter((f) => f.kind === "canvas-failed").map(() => "canvas");
+        return use({ root, codes, findings, dropped });
+      });
     },
 
     async readNote(path) {
@@ -36,27 +68,23 @@ export function createAssemblerDeps(app: App, renderOverrides: RenderOverrides =
     },
 
     resolveNotePath(target, sourcePath) {
-      const dest = app.metadataCache.getFirstLinkpathDest(target, sourcePath);
-      return dest ? dest.path : null;
+      const hit = resolveLinkTarget(app, target, sourcePath);
+      return hit.ok ? hit.file.path : null;
     },
 
     async readImage(src, sourcePath): Promise<ImageSource | null> {
-      // Normalise every src to a vault TFile so the ImageRegistry dedups on the resolved
-      // path (Task 3): the cover arrives as a bare filename, inline images as an app:// URL.
-      let dest: TAbstractFile | null = null;
-      if (/^(app:|capacitor:|https?:|blob:|data:)/i.test(src)) {
-        // Renderer resource URL → recover the file by its basename.
-        const clean = decodeURIComponent(src.split("?")[0]);
-        const base = clean.split("/").pop() ?? clean;
-        dest = app.metadataCache.getFirstLinkpathDest(base, sourcePath);
-      } else {
-        const link = decodeURIComponent(src.replace(/^\.\//, ""));
-        dest = app.metadataCache.getFirstLinkpathDest(link, sourcePath)
-          ?? app.vault.getFileByPath(normalizePath(link));
+      // A picture drawn into the page itself (a frozen canvas, an inline data URL) carries its bytes.
+      if (/^data:image\//i.test(src)) return inlineImage(src);
+      // The renderer's resource URL, a wikilink or Markdown link from the front matter, or a bare path. A remote
+      // address is not a vault file (`resolveLinkTarget` answers "external"), so it never turns into a local namesake.
+      let file: TFile | null;
+      if (/^(app|capacitor):/i.test(src)) file = fileBehindResourceUrl(app, src, sourcePath);
+      else {
+        const hit = resolveLinkTarget(app, src, sourcePath, { exactPath: true });
+        file = hit.ok ? hit.file : null;
       }
-      if (!(dest instanceof TFile)) return null;
-      const buf = await app.vault.readBinary(dest);
-      return { data: new Uint8Array(buf), path: dest.path };
+      if (!file) return null;
+      return { data: new Uint8Array(await app.vault.readBinary(file)), path: file.path };
     },
 
     async listFolderNotes(folderPath) {
@@ -73,17 +101,4 @@ export function createAssemblerDeps(app: App, renderOverrides: RenderOverrides =
       return paths;
     },
   };
-}
-
-/** The sentence for a kit render finding: key `finding.<code>` and arguments in the same order as hypertext-exporter (`translateRenderFinding`). */
-export function renderFindingMessage(f: RenderNoteFinding, t: (key: string, ...args: (string | number)[]) => string): string {
-  switch (f.kind) {
-    case "render-timeout": return t("finding.render.timeout", f.ms);
-    case "render-failed": return t("finding.render.failed", f.message);
-    case "mermaid-missing": return t("finding.render.mermaid-missing", f.expected - f.drawn, f.expected);
-    case "not-settled": return t("finding.render.placeholder", f.ms, f.placeholders);
-    case "window-hidden": return t("finding.render.hidden-window");
-    case "metadata-not-ready": return t("finding.render.metadata-not-ready", f.target, f.ms);
-    case "embed-missing": return t("finding.embed.missing", f.target);
-  }
 }

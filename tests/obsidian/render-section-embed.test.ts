@@ -6,8 +6,7 @@
 import { describe, it, expect } from "vitest";
 import type { App } from "obsidian";
 import { assembleBook, type AssemblerDeps, type NoteData } from "../../src/obsidian/book-assembler";
-import { createAssemblerDeps, renderFindingMessage } from "../../src/obsidian/deps";
-import { EN, DE } from "../../src/i18n/strings";
+import { createAssemblerDeps } from "../../src/obsidian/deps";
 
 const X_STAT = { mtime: 2000, size: 40 };
 const WHOLE = "<p>Teil 1 Text</p><p>Teil 2 Text</p>";
@@ -92,26 +91,9 @@ describe("Export mit Abschnitts-Einbettung direkt nach Anlegen oder Ändern der 
     expect(res.renderFindings).toEqual([]);
   });
 
-  it("Zwischenspeicher bleibt leer: Befund metadata-not-ready mit Pfad, Text in EN und DE", async () => {
+  it("Zwischenspeicher bleibt leer: Befund metadata-not-ready mit Pfad", async () => {
     const { deps } = makeWorld("none", Number.MAX_SAFE_INTEGER);
     const res = await assembleBook(withFakeNotes(deps.renderMarkdown), { kind: "note", path: "Host.md" }, opts);
     expect(res.renderFindings).toEqual([{ notePath: "Host.md", finding: { kind: "metadata-not-ready", target: "X.md", ms: 5000 } }]);
-    const fill = (table: Record<string, string>) => (key: string, ...args: (string | number)[]) =>
-      (table[key] ?? `MISSING ${key}`).replace(/\{(\d+)\}/g, (_m, i: string) => String(args[Number(i)]));
-    const finding = res.renderFindings[0].finding;
-    expect(renderFindingMessage(finding, fill(EN))).toBe("Obsidian had not indexed the embedded note X.md after 5000 ms; an embedded section of it may show the whole note.");
-    expect(renderFindingMessage(finding, fill(DE))).toContain("X.md nach 5000 ms");
-  });
-
-  it("jede Befund-Art hat einen Text in EN und DE", () => {
-    const all = [
-      { kind: "render-timeout", ms: 1 }, { kind: "render-failed", message: "m" }, { kind: "mermaid-missing", expected: 2, drawn: 1 },
-      { kind: "not-settled", ms: 1, placeholders: 1 }, { kind: "window-hidden" }, { kind: "embed-missing", target: "t" },
-      { kind: "metadata-not-ready", target: "t", ms: 1 },
-    ] as const;
-    for (const table of [EN, DE]) for (const f of all) {
-      const text = renderFindingMessage(f, (key) => table[key] ?? `MISSING ${key}`);
-      expect(text, f.kind).not.toMatch(/^MISSING/);
-    }
   });
 });

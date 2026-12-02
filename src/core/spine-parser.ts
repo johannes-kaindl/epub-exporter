@@ -1,3 +1,5 @@
+import { parseLinkTarget } from "../vendor/kit/link-target";
+
 export interface SpineEntry {
   target: string; // link target inside ![[ ]], without alias/heading
 }
@@ -12,7 +14,7 @@ const TOP_LEVEL_EMBED = /^!\[\[([^\]]+)\]\]$/;
 export function matchEmbedLine(rawLine: string): string | null {
   const m = rawLine.trim().match(TOP_LEVEL_EMBED);
   if (!m) return null;
-  const target = m[1].split("|")[0].split("#")[0].trim();
+  const target = parseLinkTarget(rawLine.trim())?.path ?? "";
   return target || null;
 }
 

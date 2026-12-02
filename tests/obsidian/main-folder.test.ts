@@ -4,7 +4,7 @@ import { Notice, TFile, TFolder, WorkspaceLeaf } from "../mocks/obsidian";
 import EpubExporterPlugin from "../../src/main";
 import { EpubHubView, VIEW_TYPE_EPUB_HUB, type SidebarBridge } from "../../src/obsidian/hub-view";
 import { coerceSettings, toFolderBookOptions } from "../../src/obsidian/settings";
-import { t } from "../../src/vendor/kit/i18n";
+import { setLang, t } from "../../src/vendor/kit/i18n";
 import { WORK_COPY_TEMP_SUFFIX } from "../../src/obsidian/work-copy";
 
 type Cb = (...args: unknown[]) => void;
@@ -81,7 +81,7 @@ async function setup(opts: { folders?: string[]; files?: string[]; settings?: Re
     workspace: {
       on: (name: string, cb: Cb) => { listeners.set(name, cb); return {}; },
       onLayoutReady: () => {},
-      rootSplit: {},
+      getActiveViewOfType: () => null,
       getMostRecentLeaf: () => null,
       getLeavesOfType: (type: string) => (type === VIEW_TYPE_EPUB_HUB ? hubLeaves : []),
       getRightLeaf: () => rightLeaf,
@@ -129,6 +129,20 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 
 beforeEach(() => {
   Notice.shown.length = 0;
+});
+
+describe("Befunde des Zeichners als Meldung", () => {
+  it("nennt die Notiz und den Satz aus dem Kit in der Oberflächensprache", async () => {
+    const { plugin } = await setup();
+    const show = (plugin as unknown as { showRenderFindings(f: unknown[]): void }).showRenderFindings.bind(plugin);
+    const finding = { notePath: "P/docs/a.md", finding: { kind: "metadata-not-ready", target: "X.md", ms: 5000 } };
+    show([finding]);
+    expect(Notice.shown.at(-1)).toBe("P/docs/a.md: Obsidian had not indexed the embedded note X.md after 5000 ms; an embedded section of it may show the whole note.");
+    setLang("de");
+    show([finding]);
+    expect(Notice.shown.at(-1)).toContain("X.md nach 5000 ms");
+    setLang("en");
+  });
 });
 
 describe("Ordner-Rechtsklick", () => {
@@ -362,21 +376,13 @@ describe("Sidebar im Ordnermodus: Snapshot und Ereignisse", () => {
     expect(plugin.folderSelection).toBe("P/docs");
   });
 
-  it("follows the selected folder and, with the copy on, the copy; nothing else", async () => {
+  it("previews, and so watches, the selected folder and, with the copy on, the copy; nothing without a selection", async () => {
     const { bridge, openMenu, folderOf, plugin } = await setup({ settings: { workDir: "Arbeit" } });
-    expect(bridge.affectsFolder?.("P/docs/a.md")).toBe(false); // no selection, nothing to follow
+    expect(bridge.previewedFolders?.()).toEqual([]);
     openMenu(folderOf("P/docs"))[0].click();
-    const affects = (p: string) => bridge.affectsFolder!(p);
-    expect(affects("P/docs")).toBe(true);
-    expect(affects("P/docs/a.md")).toBe(true);
-    expect(affects("P/docs/img/x.png")).toBe(true);
-    expect(affects("Arbeit/P/docs")).toBe(true);
-    expect(affects("Arbeit/P/docs/b.md")).toBe(true);
-    expect(affects("P/docs2/a.md")).toBe(false); // a name that only starts the same
-    expect(affects("P/other.md")).toBe(false);
-    expect(affects("Arbeit/Q/c.md")).toBe(false);
+    expect(bridge.previewedFolders?.()).toEqual(["P/docs", "Arbeit/P/docs"]);
     plugin.settings.workDir = "";
-    expect(affects("Arbeit/P/docs/b.md")).toBe(false);
+    expect(bridge.previewedFolders?.()).toEqual(["P/docs"]);
   });
 
   it("saving the settings redraws the open sidebar (a changed number rule shows in the preview)", async () => {

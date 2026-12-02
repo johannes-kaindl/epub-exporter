@@ -91,7 +91,8 @@ describe("assembleBook — book note with embeds", () => {
     };
     const { book, simplifiedCount } = await assembleBook(makeDeps(notes, { "pic.png": { path: "pic.png", n: 7 } }), { kind: "note", path: "Book.md" }, opts);
     expect(book.images).toHaveLength(1);
-    expect(book.chapters[0].xhtml).toContain("images/img-01.png");
+    expect(book.images[0].href).toMatch(/^media\/[0-9a-f]{20}\.png$/);
+    expect(book.chapters[0].xhtml).toContain(`src="${book.images[0].href}"`);
     expect(simplifiedCount).toBe(0);
   });
 });

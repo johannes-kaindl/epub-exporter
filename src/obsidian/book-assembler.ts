@@ -1,10 +1,11 @@
-import { Book, Chapter, TocEntry } from "../core/model";
+import { Book, Chapter, ImageAsset, TocEntry } from "../core/model";
 import { parseBookMetadata, isBookNote } from "../core/frontmatter";
 import { parseEmbedSpine } from "../core/spine-parser";
 import { buildBookTree, fileInputFromNote, flattenPages, type BookNode, type BookTree, type FolderBookOptions } from "../core/folder-tree";
 import { createLinkResolver } from "../vendor/kit/link-resolver";
 import { domToXhtml, RenderContext } from "../core/dom-to-xhtml";
-import { ImageRegistry, ImageSource } from "../core/image-registry";
+import { createMediaRegistry, mediaTypeForName, sniffMediaType } from "../vendor/kit/media-registry";
+import { parseLinkTarget } from "../vendor/kit/link-target";
 import { DEFAULT_BOOK_CSS } from "../core/epub-builder";
 import { restoreCodeBlocks, ExtractedCode } from "../core/code-blocks";
 import type { RenderNoteFinding } from "../vendor/kit-obsidian/render-note";
@@ -22,6 +23,16 @@ export interface RenderedNote {
   codes: ExtractedCode[]; // fenced code pulled out before render, re-injected after dom-to-xhtml
   /** Findings of the kit renderer (timeout, mermaid missing, metadata not ready …); empty in fakes. */
   findings: RenderNoteFinding[];
+  /** Kinds of elements that were lost before the conversion (a canvas that could not become a picture); they count as simplified. */
+  dropped?: string[];
+}
+
+export interface ImageSource {
+  data: Uint8Array;
+  /** Vault path; its extension names the media type when the bytes do not. */
+  path: string;
+  /** The type a `data:` URL declares. */
+  mediaType?: string;
 }
 
 /** A render finding with the chapter note it came from. */
@@ -90,8 +101,8 @@ function linkKeysFor(path: string): string[] {
 }
 
 function normalizeLinkTarget(target: string): string {
-  const t = target.split("|")[0].split("#")[0].replace(/\.md$/i, "").trim();
-  return (t.split("/").pop() ?? t).toLowerCase();
+  const path = (parseLinkTarget(target)?.path ?? "").replace(/\.md$/i, "").trim();
+  return (path.split("/").pop() ?? path).toLowerCase();
 }
 
 function chapterTitle(note: NoteData): string {
@@ -100,11 +111,37 @@ function chapterTitle(note: NoteData): string {
   return note.basename;
 }
 
-// Strip a [[wikilink]] or ![[embed]] wrapper down to the inner target.
-function unwrapLink(value: string): string {
-  const m = value.match(/!?\[\[([^\]]+)\]\]/);
-  const inner = m ? m[1] : value;
-  return inner.split("|")[0].split("#")[0].trim();
+/** The picture types every EPUB reader understands (EPUB 3 core media types). Anything else stays out of the book. */
+const EPUB_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/svg+xml", "image/webp"]);
+
+interface ImageRef { id: string; href: string }
+
+/** The pictures of one book: one file per content (kit media registry), each source read once per note that names it. */
+function bookImages(read: AssemblerDeps["readImage"]) {
+  const registry = createMediaRegistry();
+  const seen = new Map<string, ImageRef | null>();
+  const refs = new Map<string, ImageRef>();
+  return {
+    async resolve(src: string, sourcePath: string): Promise<ImageRef | null> {
+      const key = `${sourcePath}\n${src}`;
+      const known = seen.get(key);
+      if (known !== undefined) return known;
+      const got = await read(src, sourcePath);
+      // The bytes decide the type (a JPEG named .png is a JPEG); the name and the declared type only fill the gap (SVG).
+      const type = got ? sniffMediaType(got.data) ?? got.mediaType ?? mediaTypeForName(got.path) : null;
+      let ref: ImageRef | null = null;
+      if (got && type && EPUB_IMAGE_TYPES.has(type)) {
+        const added = registry.add({ data: got.data, mediaType: type, name: got.path });
+        ref = { id: `img-${added.hash.slice(0, 20)}`, href: added.href };
+        refs.set(added.href, ref);
+      }
+      seen.set(key, ref);
+      return ref;
+    },
+    assets(): ImageAsset[] {
+      return registry.entries().map((e) => ({ id: refs.get(e.href)?.id ?? `img-${e.hash}`, href: e.href, mediaType: e.mediaType, data: e.data }));
+    },
+  };
 }
 
 export async function assembleBook(
@@ -181,7 +218,7 @@ export async function assembleBook(
     for (const key of linkKeysFor(plan.sourcePath)) linkMap.set(key, chapterFileName(i));
   });
 
-  const registry = new ImageRegistry((src, sourcePath) => deps.readImage(src, sourcePath));
+  const images = bookImages((src, sourcePath) => deps.readImage(src, sourcePath));
   let simplifiedCount = 0;
   const simplifiedKinds: Record<string, number> = {};
   const chapters: Chapter[] = [];
@@ -190,13 +227,18 @@ export async function assembleBook(
   for (const plan of plans) {
     const xhtml = await deps.renderMarkdown(plan.body, plan.sourcePath, async (rendered) => {
       for (const finding of rendered.findings) renderFindings.push({ notePath: plan.sourcePath, finding });
+      const count = (kind: string): void => {
+        simplifiedCount++;
+        simplifiedKinds[kind] = (simplifiedKinds[kind] ?? 0) + 1;
+      };
+      for (const kind of rendered.dropped ?? []) count(kind);
       // Pre-resolve images so resolveImage can be synchronous.
       const srcToHref = new Map<string, string | null>();
       const imgs = rendered.root.querySelectorAll("img");
       for (let i = 0; i < imgs.length; i++) {
         const src = imgs[i].getAttribute("src") ?? "";
         if (srcToHref.has(src)) continue;
-        const resolved = await registry.resolve(src, plan.sourcePath);
+        const resolved = await images.resolve(src, plan.sourcePath);
         srcToHref.set(src, resolved ? resolved.href : null);
       }
       const ctx: RenderContext = {
@@ -208,10 +250,7 @@ export async function assembleBook(
           }
           return linkMap.get(normalizeLinkTarget(target)) ?? null;
         },
-        onUnsupported: (kind) => {
-          simplifiedCount++;
-          simplifiedKinds[kind] = (simplifiedKinds[kind] ?? 0) + 1;
-        },
+        onUnsupported: count,
       };
       return restoreCodeBlocks(domToXhtml(rendered.root, ctx), rendered.codes);
     });
@@ -227,8 +266,7 @@ export async function assembleBook(
   // Cover: resolve the frontmatter cover image (if any) through the registry.
   let coverImageId: string | undefined;
   if (metadata.coverImagePath) {
-    const coverSrc = unwrapLink(metadata.coverImagePath);
-    const resolved = await registry.resolve(coverSrc, metadataSourcePath);
+    const resolved = await images.resolve(metadata.coverImagePath, metadataSourcePath);
     if (resolved) coverImageId = resolved.id;
   }
 
@@ -236,7 +274,7 @@ export async function assembleBook(
     metadata,
     chapters,
     ...(toc ? { toc } : {}),
-    images: registry.images(),
+    images: images.assets(),
     coverImageId,
     css: DEFAULT_BOOK_CSS,
   };

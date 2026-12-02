@@ -1,7 +1,7 @@
 // Node-testable slice of EpubSettingTab: the declarative getSettingDefinitions()
 // contract plus the getControlValue/setControlValue value logic. None of these
 // touch the DOM, so they run under the vitest "obsidian" alias without a real
-// SettingTab render. display() (the <1.13 fallback) is out of scope here.
+// SettingTab render (the host draws the page from the definitions).
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { App } from "obsidian";
 import { registerI18n } from "../../src/i18n/strings";
@@ -109,18 +109,12 @@ describe("EpubSettingTab.getSettingDefinitions", () => {
     ]);
   });
 
-  test("keeps every definition static — no visible predicate (avoids 1.13-only refresh)", () => {
-    // With minAppVersion 1.8.7 we cannot call the 1.13 refreshDomState/update
-    // APIs, so declarative rows must not depend on runtime-evaluated visibility.
-    for (const d of defs(makeTab({ outputDestination: "besideNote" }).tab)) {
-      expect(d.visible).toBeUndefined();
-    }
-  });
-
-  test("gives customFolder a desc hint since it is always shown", () => {
-    const desc = byKey(makeTab().tab, "customFolder").desc;
-    expect(typeof desc).toBe("string");
-    expect((desc as string).length).toBeGreaterThan(0);
+  test("shows the custom folder only for that output destination", () => {
+    const visible = (dest: EpubExporterSettings["outputDestination"]) => byKey(makeTab({ outputDestination: dest }).tab, "customFolder").visible?.();
+    expect(visible("customFolder")).toBe(true);
+    expect(visible("besideNote")).toBe(false);
+    expect(visible("share")).toBe(false);
+    expect(defs(makeTab().tab).filter((d) => d.visible)).toHaveLength(1);
   });
 });
 
@@ -167,13 +161,13 @@ describe("EpubSettingTab.setControlValue", () => {
     expect(settings.openSidebarOnStartup).toBe(true);
   });
 
-  test("never calls the 1.13-only refreshDomState, even on the output mode", async () => {
-    // Rows are static (no visible predicate), so nothing needs the 1.13 refresh
-    // API — keeping setControlValue safe to define under minAppVersion 1.8.7.
+  test("re-evaluates the visible rows when the output destination changes, and only then", async () => {
     const { tab } = makeTab();
-    await tab.setControlValue("outputDestination", "customFolder");
+    const calls = () => (tab as unknown as { refreshDomStateCalls: number }).refreshDomStateCalls;
     await tab.setControlValue("openSidebarOnStartup", true);
-    expect((tab as unknown as { refreshDomStateCalls: number }).refreshDomStateCalls).toBe(0);
+    expect(calls()).toBe(0);
+    await tab.setControlValue("outputDestination", "customFolder");
+    expect(calls()).toBe(1);
   });
 });
 

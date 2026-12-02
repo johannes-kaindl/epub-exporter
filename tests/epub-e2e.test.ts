@@ -62,10 +62,11 @@ describe("EPUB end-to-end", () => {
     // one chapter file per plan (Intro, Body)
     expect(files["OEBPS/chapter-01.xhtml"]).toBeDefined();
     expect(files["OEBPS/chapter-02.xhtml"]).toBeDefined();
-    // image embedded, code block restored, image src rewritten to images/
-    expect(files["OEBPS/images/img-01.png"]).toBeDefined();
+    // image embedded, code block restored, image src rewritten to media/
+    const picture = Object.keys(files).find((name) => /^OEBPS\/media\/[0-9a-f]{20}\.png$/.test(name)) ?? "";
+    expect(files[picture]).toBeDefined();
     const body = strFromU8(files["OEBPS/chapter-02.xhtml"]);
-    expect(body).toContain('src="images/img-01.png"');
+    expect(body).toContain(`src="${picture.slice("OEBPS/".length)}"`);
     expect(body).toContain("<pre><code");
     expect(body).toContain("x &lt; 1");
     // OPF references the title

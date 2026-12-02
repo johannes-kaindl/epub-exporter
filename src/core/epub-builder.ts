@@ -1,5 +1,5 @@
 import { Book, TocEntry } from "./model";
-import { createZip, ZipEntry } from "./zip-writer";
+import { createZip, type ZipEntry } from "../vendor/kit/zip";
 import { escapeHtmlAttr } from "../vendor/kit/html-escape";
 
 const MIMETYPE = "application/epub+zip";
