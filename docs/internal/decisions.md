@@ -10,17 +10,17 @@ Ein Letterhead-artiges Frontmatter-Set plus geordnete `![[embeds]]` als Kapitel-
 
 Bewusst out-of-scope (Komplexitäts-Sumpf). Die Kapitelreihenfolge schreibt ohne Rückfrage in die Buchnotiz; das ist die Absicht der Geste (Ziehen, Alt+Pfeil) und lässt sich mit der Gegenrichtung zurücknehmen (Entscheidung des Maintainers 2026-10-15, Cockpit).
 
-## Eigener ZIP-Writer
+## ZIP ohne Bibliothek
 
-Zero-Dep-Ethos wie bei Letterhead und Paperize: gut 90 Zeilen, rein store-only. Er bleibt Original-Code und ist ein Kit-Kandidat.
+Zero-Dep-Ethos wie bei Letterhead und Paperize: rein store-only. Der Writer entstand hier als Original-Code und liegt seit Welle 40 (2026-12-02) als `zip` im code-kit, mit Herkunftsangabe; das Plugin vendort ihn.
 
 ## Sidebar: ein Panel statt Tab-Maschinerie
 
 Bewusst keine Tabs wie die Geschwister-Hubs (YAGNI).
 
-## Settings-Rows statisch
+## Settings-Rows dürfen dynamisch sein
 
-Dynamische Sichtbarkeit wäre 1.13-only und würde das Store-Lint-Gate bei minAppVersion 1.8.7 blocken (Regel: `.claude/rules/settings-tab.md`).
+Die frühere Entscheidung „Rows statisch halten“ trug allein der Grund `minAppVersion` 1.8.7 (`refreshDomState` war 1.13-only und blockte das Store-Lint-Gate). Mit Floor 1.15.1 (Welle 40, 2026-12-02) ist er entfallen: `display()` ist gestrichen, die Zeile `customFolder` erscheint nur beim passenden Ausgabeziel (Regel: `.claude/rules/settings-tab.md`).
 
 ## Zentrales Release-Tooling
 

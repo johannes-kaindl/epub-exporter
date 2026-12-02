@@ -1,6 +1,6 @@
 # GUI-Smoke — epub-exporter
 
-Prüfung gegen ein **laufendes** Obsidian. Die vitest-Suite deckt die Rechenlogik ab — Spine-Parser, ZIP-Writer, `dom-to-xhtml` gegen einen Fake-DOM. Was sie nicht sieht, ist die Naht zum Host: dass **Obsidian selbst** das Markdown rendert, dass der Sidebar-Leaf seinen Lebenszyklus überlebt, dass ein Klick beim ersten Mal wirkt. Genau dort lagen die bisher teuersten Defekte dieses Plugins (CORE-TEST-02).
+Prüfung gegen ein **laufendes** Obsidian. Die vitest-Suite deckt die Rechenlogik ab — Spine-Parser, ZIP-Bau, `dom-to-xhtml` gegen einen Fake-DOM. Was sie nicht sieht, ist die Naht zum Host: dass **Obsidian selbst** das Markdown rendert, dass der Sidebar-Leaf seinen Lebenszyklus überlebt, dass ein Klick beim ersten Mal wirkt. Genau dort lagen die bisher teuersten Defekte dieses Plugins (CORE-TEST-02).
 
 **Automatisiert seit 2026-08-30** — `npm run smoke:gui`. Von Hand abzuhaken ist hier nichts mehr; die Beschreibungen bleiben stehen, weil sie begruenden, was jeder Punkt prueft.
 

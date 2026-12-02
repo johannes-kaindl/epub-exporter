@@ -9,7 +9,7 @@ Modul-Layout und Kernmodell. Das Warum steht in `docs/internal/decisions.md`, di
 
 ## Engine: einfacher als PDF
 
-EPUB ist XHTML+CSS im ZIP; Obsidian rendert Markdown selbst zu HTML. Kern ist `dom-to-xhtml.ts` (Schwester zu paperizes `dom-to-ir`, gleiche graceful-degradation: Unbekanntes wird vereinfacht, nicht abgebrochen; der Zähler treibt die Sammel-Notice), ein **eigener store-only ZIP-Writer** (`zip-writer.ts`, gut 90 Zeilen, rein store-only, CRC-32 aus code-kit `crc32`, mimetype first) und `epub-builder.ts`. Der ZIP-Writer ist **Original-Code, kein Vendor**, im Ethos von Letterheads und Paperizes eigenem PDF-Writer, und ein Kit-Kandidat (REGISTRY).
+EPUB ist XHTML+CSS im ZIP; Obsidian rendert Markdown selbst zu HTML. Kern ist `dom-to-xhtml.ts` (Schwester zu paperizes `dom-to-ir`, gleiche graceful-degradation: Unbekanntes wird vereinfacht, nicht abgebrochen; der Zähler treibt die Sammel-Notice), und `epub-builder.ts`, der das Archiv mit dem store-only ZIP-Bau aus code-kit `zip` schreibt (mimetype zuerst). Vor der Übersetzung friert `deps.ts` den gezeichneten Baum mit `freezeRenderedDom` ein (Canvas wird Bild, Notiz-Einbettungen werden Blöcke); die Bilder sammelt `book-assembler.ts` über code-kit `media-registry` (ein Eintrag je Inhalt, Pfad `media/<hash>.<ext>`).
 
 ## Kernmodell „Buch-Note als SSOT“
 

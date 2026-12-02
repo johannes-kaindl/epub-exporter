@@ -11,6 +11,6 @@ paths:
 
 Die Sidebar ist EIN kontextsensitives Panel (bewusst keine Tab-Maschinerie wie die Geschwister-Hubs); die pure Render-Funktion (`sidebar-render.ts`/`sidebar-model.ts`) ist vom `ItemView`-Mount (`hub-view.ts`) getrennt und damit node-testbar.
 
-- **`getMostRecentLeaf(rootSplit)` statt `getActiveViewOfType`:** Ein Klick ins Panel macht das Panel zum aktiven Leaf, `getActiveViewOfType` liefert dann null.
+- **Die Notiz hinter dem Panel kommt aus `mainMarkdownView(app)` (Kit):** Ein Klick ins Panel macht das Panel zum aktiven Leaf; `getActiveViewOfType` allein liefert dann null, der Kit-Aufruf fällt auf `getMostRecentLeaf()` zurück (auch in Pop-out-Fenstern).\n- **Die Ordner-Vorschau folgt dem Vault über `watchFolder` (Kit):** gebündelt (300 ms) und erst nach `onLayoutReady`; beobachtet wird, was `bridge.previewedFolders()` nennt (Auswahl und Arbeitskopie).
 - **Die Model-Key-Memoisierung überspringt den redundanten Rerender bei `active-leaf-change`;** ohne sie brauchen Buttons zwei Klicks.
 - **Der Opt-in-Autostart hängt hinter `onLayoutReady`.**

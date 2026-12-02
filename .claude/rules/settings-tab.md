@@ -6,9 +6,11 @@ paths:
   - "eslint.config.mjs"
 ---
 
-# Settings-Tab — deklarativ plus `display()`-Fallback
+# Settings-Tab — deklarativ, ohne `display()`
 
-`getSettingDefinitions()` treibt auf Obsidian **1.13+** das Rendering **und** die Settings-Suche; `display()` bleibt als dokumentierter **<1.13-Fallback** (obsidian.d.ts sanktioniert es explizit; `minAppVersion` ist **1.8.7**). `getControlValue`/`setControlValue` sind überschrieben (Sprach-Coercion, `customFolder`-Trim, Persistenz via `saveSettings`).
+Der Host (`minAppVersion` **1.15.1**) zeichnet den Tab und die Settings-Suche aus `getSettingDefinitions()`. Ein `display()` daneben ruft er nie, und der Lint (`obsidianmd/settings-tab/no-deprecated-display`) macht es rot: keines anlegen, keine eslint-Ausnahme. `getControlValue`/`setControlValue` sind überschrieben (Sprach-Coercion, `customFolder`-Trim, Persistenz via `saveSettings`).
 
-- **Load-bearing-Gotcha: deklarative Rows statisch halten (kein `visible`-Prädikat).** Dynamische Sichtbarkeit bräuchte `refreshDomState`/`update`, die **1.13-only** sind und das Store-Lint-Gate (`obsidianmd/no-unsupported-api`, **Error**) bei minAppVersion 1.8.7 blockt. Kontext wandert stattdessen in einen `desc`-Hinweis. Der `display()`-Fallback rendert über `renderSettingDefinitions` dieselbe Definitionsliste; die Zeile `customFolder` steht auf beiden Pfaden unbedingt da (ein früher getrennter Fallback blendete sie nur bei `outputDestination === "customFolder"` ein, was die Definitionen nie ausdrückten).
-- **`eslint.overrides.mjs` hält dafür einen file-scoped `@typescript-eslint/no-deprecated: off`** (nur für `settings-tab.ts`, weil das behaltene `display()` deprecated-aber-sanktioniert ist). Bei minAppVersion > 1.13.0: `display()` + Override retiren, Rows dürfen dann dynamisch werden.
+- **Bedingte Zeilen nehmen `visible`.** Ändert sich nur Sichtbarkeit oder `disabled` (Zeile `customFolder` am Ausgabeziel), ruft `setControlValue` `this.refreshDomState()`; ändert sich die Zeilenliste, `this.update()`.
+- **Zustand außerhalb des Tabs:** die Titelbild-Zeile hängt am fremden Bild-Plugin; `main.ts` registriert dafür `installUpdateOnShow(settingTab)` (Kit `settings_walker`).
+- **Felder in Hatch-Zeilen verlieren bei `update()` ungespeicherten Text:** bei `blur`/`change` speichern, dann `update()`.
+- **Tests laufen über die Definitionen** (`tests/obsidian/settings-tab.test.ts`), nicht über ein `display()`.

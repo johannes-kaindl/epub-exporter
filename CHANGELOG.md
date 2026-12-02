@@ -4,6 +4,20 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Changed
+- **Requires Obsidian 1.15.1 or newer** (before: 1.8.7). The settings tab is drawn from its declarative definitions only, and the "Custom folder" row appears when the output destination is "Custom folder" (before, it was always listed).
+- Pictures inside the EPUB are stored as `media/<content hash>.<ext>` (before: `images/img-NN.<ext>`): a picture used twice is packed once, and the media type is read from the file's content, so a JPEG named `.png` is declared as a JPEG.
+- A chart or other drawing on a canvas is exported as a picture.
+- The notices about a chapter that could not be drawn completely use the wording of the kit renderer.
+- Kit pins move to obsidian-kit 0.116.0 and code-kit 0.97.0. ZIP writer, picture registry, link resolution, folder watching of the sidebar, opening notes and the sidebar, and creating the book note on folder import now come from the kits.
+
+### Fixed
+- **Two pictures with the same file name in different folders no longer end up as the same picture.** The export looked a rendered picture up by its file name alone and could pack the other file twice; it now takes the file the page actually shows (measured in Obsidian 1.15.1).
+- A remote picture (`https://…/logo.png`) is no longer replaced by a vault file of the same name; it is left out and counted as a simplified element.
+- A note embedded in a heading (`## Title ![[Note]]`) gives valid XHTML: the heading is split around the embedded content (EPUBCheck rejected it with RSC-005).
+- Consolidating a book to a folder finds pictures and covers written as percent-encoded Markdown links (`![](my%20picture.png)`).
+- If the book note cannot be created on folder import, a notice says so.
+
 ## [0.9.8] — 2026-11-25
 
 ### Fixed

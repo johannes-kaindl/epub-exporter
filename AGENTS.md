@@ -14,10 +14,10 @@ Obsidian-Plugin „EPUB Exporter": exportiert Markdown-Notizen als **EPUB3-Buch*
 ## Architecture principles
 
 - **Drei Schichten:** `src/core/*` (pur, Obsidian-frei, node-testbar) · `src/obsidian/*` (Runtime-Shell) · `src/vendor/kit/*` (vendorte pure Kit-Module). `npm run check:pure` (ein `grep` in `package.json`, kein Script) verweigert `from "obsidian"` und `from 'obsidian'` in `src/core` und `src/vendor/kit`, kennt aber weder `import("obsidian")` noch `require` und schluckt Grep-Fehler; `src/vendor/kit-obsidian/` ist ausgenommen und trägt die Obsidian-gekoppelten Module. Den verbindlichen Stand nennt `src/vendor/kit/VENDOR.json`, nicht eine Aufzählung in der Prosa.
-- **Dep-freie Engine:** EPUB = XHTML+CSS im ZIP; `dom-to-xhtml.ts` degradiert Unbekanntes, statt abzubrechen; der ZIP-Writer (`zip-writer.ts`) ist Original-Code, kein Vendor.
+- **Dep-freie Engine:** EPUB = XHTML+CSS im ZIP; `dom-to-xhtml.ts` degradiert Unbekanntes, statt abzubrechen; ZIP, Bild-Registry und das Einfrieren des gezeichneten Baums kommen vendort aus den Kits.
 - **Buch-Note als SSOT:** Der **Entry-Point** bestimmt den Modus (Buch-Note / Einzelnote / Ordner) — **kein** globaler Modus-Schalter. **Kein Zwei-Wege-Sync** (bewusst out-of-scope).
 - **Sidebar = EIN kontextsensitives Panel**, keine Tab-Maschinerie.
-- **Settings-Tab deklarativ plus `display()`-Fallback:** deklarative Rows **statisch** halten, kein `visible`-Prädikat (Details in der Pfadregel).
+- **Settings-Tab nur deklarativ:** kein `display()`; bedingte Zeilen über `visible` plus `refreshDomState()` (Details in der Pfadregel).
 - Aufbau und Warum: `docs/internal/architecture.md`, `docs/internal/decisions.md`.
 
 ## Commands
@@ -63,7 +63,7 @@ Läuft über das **zentrale** Release-Tooling `../tools/release/` — dieses Rep
 - Bevor du Code-Blöcke, `dom-to-xhtml.ts` oder das Rendern der Kapitel anfasst: `.claude/rules/code-blocks.md`.
 - Bevor du den GUI-Smoke, den Naht-Lauf `smoke:e2e` oder `docs/SMOKE.md` änderst: `.claude/rules/gui-smoke.md`; Treiber-Regeln, Instanz und Lock des Dachs in `../.claude/rules/gui-smoke-treiber.md`, `../.claude/rules/obsidian-instanz.md`, `../.claude/rules/cdp-lock.md`.
 - Vor Änderungen an Modul-Layout, Engine oder Kernmodell: `docs/internal/architecture.md`.
-- Bevor du eine Altentscheidung (Buch-Note als SSOT, kein Zwei-Wege-Sync, eigener ZIP-Writer, statische Rows) übernimmst: `docs/internal/decisions.md`.
+- Bevor du eine Altentscheidung (Buch-Note als SSOT, kein Zwei-Wege-Sync, ZIP ohne Bibliothek, dynamische Settings-Rows) übernimmst: `docs/internal/decisions.md`.
 - Vor einem Release oder Store-Rescan: `../.claude/rules/release-und-store.md`, Skills `plugin-release-setup` und `store-rescan`.
 - Vor UI-Arbeit: `../UI-STANDARD.md`, `../.claude/rules/ui-bausteine.md`; vor Änderungen an `styles.css`: `../.claude/rules/store-css.md`; vor README-Bildern: `../.claude/rules/readme-shots.md`.
 
