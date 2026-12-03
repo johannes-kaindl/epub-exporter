@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.116.0, src/pure/export-freeze.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.117.0, src/pure/export-freeze.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // export-freeze.ts — einen von Obsidian gezeichneten Baum für eine STATISCHE Seite einfrieren: Canvas wird Bild, Bedienelemente und Arbeitsklassen fallen, Kontrollkästchen werden gesperrt, leer gebliebene Blöcke stehen im Befund.
 // Kein `obsidian`-Import.
 //
@@ -17,9 +17,12 @@
 //  - Notiz-Einbettungen werden parser-stabil (Bestellung hypertext-exporter, 2026-11-25; gemessen dort an Obsidian 1.15.1, Mac und iPhone gleich): Obsidian zeichnet `![[notiz#Abschnitt]]` als
 //    `<p><span class="internal-embed markdown-embed …"><div class="embed-title …"></div><div class="markdown-embed-content">…</div></span></p>`. Ein HTML-Parser schließt das `<p>` vor dem ersten `<div>`,
 //    der Rundlauf aus code-kit `guardExportTree` meldet `reparse` und die Seite trägt ein leeres `<span>`, den Inhalt dahinter und ein leeres `<p></p>`. Deshalb: ein `span.internal-embed` oder
-//    `span.markdown-embed` mit einem Blockkind (`EMBED_BLOCK_CHILDREN`) wird zu einem `div` mit denselben Attributen und denselben Kindern; steht dieses `div` in einem `<p>` oder in einem Inline-Element
-//    (`INLINE_WRAPPERS`), wird jeder solche Vorfahr bis zum ersten Block an der Einbettung geteilt: der Teil davor und der Teil danach bleiben je eine flache Kopie des Vorfahren (dieselben Attribute), eine Hälfte
+//    `span.markdown-embed` mit einem Blockkind (`EMBED_BLOCK_CHILDREN`) wird zu einem `div` mit denselben Attributen und denselben Kindern; steht dieses `div` in einem `<p>`, in einem Inline-Element
+//    (`INLINE_WRAPPERS`) oder in einer Überschrift (`HEADING_WRAPPERS`, seit Welle 41), wird jeder solche Vorfahr bis zum ersten anderen Block an der Einbettung geteilt: der Teil davor und der Teil danach bleiben je eine flache Kopie des Vorfahren (dieselben Attribute), eine Hälfte
 //    ohne Element und mit nur HTML-Leerraum (Leerzeichen, Tab, LF, FF, CR; nicht `trim()`, das zwanzig weitere Zeichen kennt) fällt weg. Ein `<p>`, das nur die Einbettung trägt, wird so durch sie ersetzt.
+//    Überschriften (Welle 41, kw41c): `## Titel ![[notiz]]` trug nach dem Freeze das `div` in `h2`. Ein HTML-Parser lässt das stehen (der Schutzdurchgang meldet dort kein `reparse`), XHTML verbietet den Block in h1–h6
+//    (EPUBCheck RSC-005 an echtem Obsidian-HTML 1.15.1, Welle 40). Die Teilung ist dieselbe wie beim `<p>` (wie epub-exporter `splitAroundBlocks`): eine Überschrift mit nur der Einbettung fällt weg, Text davor UND dahinter
+//    ergibt zwei Überschriften derselben Stufe mit denselben Attributen (ein Inhaltsverzeichnis, das danach aus h1–h6 gebaut wird, sieht dann zwei Einträge, eine `id` steht zweimal).
 //    Bild-Einbettungen (`span.internal-embed.image-embed` mit nur `img`) haben kein Blockkind und bleiben, wie sie sind. Vorlage: epub-exporter `src/core/dom-to-xhtml.ts` `splitAroundBlocks` (0beec91,
 //    EPUBCheck 0 Fehler): dieselbe Teilung um Blöcke, gleiches Verwerfen leerer Läufe, auch durch Inline-Hüllen hindurch. Unterschiede mit Grund: epub-exporter serialisiert XHTML mit Attribut-Weißliste und lässt die
 //    Einbettungs-Hülle fallen; hier bleibt sie als `div` mit allen Attributen, weil die Seite Obsidians Stil (`.markdown-embed`, `.internal-embed`) trägt und der Schutz danach über denselben Baum geht.
@@ -80,6 +83,12 @@ export const FREEZE_WORK_CLASSES: readonly string[] = ["node-insert-event"];
 export const EMBED_BLOCK_CHILDREN: readonly string[] = ["div", "p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "table", "pre", "section", "blockquote"];
 /** `<p>` und die Inline-Elemente, die um eine Block-Einbettung herum geteilt werden (die Phrasing-Elemente, die Obsidians Markdown erzeugt, dazu die übrigen gängigen). */
 const INLINE_WRAPPERS = new Set(["p", "span", "a", "em", "strong", "b", "i", "u", "s", "del", "ins", "mark", "code", "sub", "sup", "small", "q", "cite", "abbr", "kbd", "samp", "var", "dfn", "time", "data", "bdi", "bdo"]);
+/** Überschriften werden wie ein `<p>` geteilt (XHTML erlaubt keinen Block darin, seit Welle 41). */
+const HEADING_WRAPPERS = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
+/** Darf um eine Block-Einbettung herum geteilt werden? */
+function isSplitWrapper(tag: string): boolean {
+  return INLINE_WRAPPERS.has(tag) || HEADING_WRAPPERS.has(tag);
+}
 /** Der Name, den eine Block-Einbettung bekommt. Als Konstante, weil die Store-Regel `prefer-create-el` jeden Aufruf `….createEl("div")` auf `createDiv()` umlenken will; der Port ist aber die
  *  `createEl` des Aufrufers (Obsidians Global) und kennt kein `createDiv`, ein zweiter Port bräche jeden Aufrufer. Das Element ist dasselbe. */
 const EMBED_WRAPPER = "div";
@@ -129,7 +138,7 @@ function splitAround(parent: Element, child: Element): void {
   }
 }
 
-/** Ersetzt jedes `span.internal-embed` / `span.markdown-embed` mit Blockkind durch ein `div` (Reihenfolge des Dokuments, dieselben Entscheidungen wie vorher) und teilt danach alle Inline-Vorfahren, **von hinten
+/** Ersetzt jedes `span.internal-embed` / `span.markdown-embed` mit Blockkind durch ein `div` (Reihenfolge des Dokuments, dieselben Entscheidungen wie vorher) und teilt danach alle Inline-Vorfahren, `<p>` und Überschriften, **von hinten
  *  nach vorn**: so liegt vor jeder Einbettung nur der Teil, der ohnehin bleibt, und es wandert nur der Rest dahinter. Die Entscheidung „Blockkind?“ hängt nur an den eigenen Kindern des `span` und ändert sich durch die
  *  Teilungen nicht; deshalb dürfen alle Umwandlungen vor allen Teilungen stehen. */
 function liftEmbeds(root: ParentNode, ports: ExportFreezePorts): number {
@@ -145,7 +154,7 @@ function liftEmbeds(root: ParentNode, ports: ExportFreezePorts): number {
   for (let i = lifted.length - 1; i >= 0; i--) {
     const div = lifted[i];
     if (!div) continue;
-    for (let parent = div.parentElement; parent !== null && parent !== root && INLINE_WRAPPERS.has(parent.tagName.toLowerCase()); parent = div.parentElement) splitAround(parent, div);
+    for (let parent = div.parentElement; parent !== null && parent !== root && isSplitWrapper(parent.tagName.toLowerCase()); parent = div.parentElement) splitAround(parent, div);
   }
   return lifted.length;
 }

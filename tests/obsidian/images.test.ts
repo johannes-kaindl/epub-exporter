@@ -38,8 +38,8 @@ describe("readImage: which file a picture source means", () => {
     expect(await read("app://abc/Vault/a/pic.png?1700000000")).toBe("a/pic.png");
   });
 
-  it("falls back to Obsidian's reading of the name for a resource URL no file claims", async () => {
-    expect(await read("app://abc/elsewhere/pic.png")).toBe("a/pic.png");
+  it("never turns a resource URL no file claims into the local file of the same name", async () => {
+    expect(await read("app://abc/elsewhere/pic.png")).toBeNull();
   });
 
   it("never turns a remote address into the local file of the same name", async () => {

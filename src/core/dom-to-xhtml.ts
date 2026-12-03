@@ -123,8 +123,9 @@ function serializeNode(node: Node, ctx: RenderContext): string {
   if (BLOCK.has(tag) || INLINE.has(tag)) {
     if (VOID.has(tag)) return `<${tag}/>`;
     // The reader rejects a block inside p, inside an inline element or inside a heading, so such a wrapper is split around its
-    // block children instead of nesting them. The kit's freeze step does this for note embeds in p and inline elements only
-    // (measured with EPUBCheck, 2026-12-02); this covers headings and any other block a renderer or plugin puts there.
+    // block children instead of nesting them. The kit's freeze step does this for note embeds only (in p, inline elements and,
+    // since obsidian-kit 0.117.0, headings; measured with EPUBCheck, 2026-12-02); this covers any other block that raw HTML,
+    // a renderer or a plugin puts there.
     if ((tag === "p" || INLINE.has(tag)) && emitsBlock(el)) return splitAroundBlocks(el, tag, ctx);
     if (HEADINGS.has(tag) && Array.from(el.childNodes).some(emitsBlock)) return splitAroundBlocks(el, tag, ctx);
     return `<${tag}${serializeAttrs(el, tag)}>${serializeChildren(el, ctx)}</${tag}>`;

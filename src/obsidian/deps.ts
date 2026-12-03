@@ -21,19 +21,6 @@ function inlineImage(src: string): ImageSource | null {
   }
 }
 
-const withoutQuery = (url: string): string => url.split("?")[0] ?? url;
-
-/** The vault file a renderer resource URL points to. Several files may carry the same name, so the name only narrows the
- *  search: the file whose own resource URL is the one in the page wins. Without such a file, Obsidian's reading of the name. */
-function fileBehindResourceUrl(app: App, src: string, sourcePath: string): TFile | null {
-  const wanted = withoutQuery(src);
-  let name = wanted.slice(wanted.lastIndexOf("/") + 1);
-  try { name = decodeURIComponent(name); } catch { /* a stray % stays as written */ }
-  const named = app.metadataCache.getFirstLinkpathDest(name, sourcePath);
-  if (named && withoutQuery(app.vault.getResourcePath(named)) === wanted) return named;
-  return app.vault.getFiles().find((f) => f.name === name && withoutQuery(app.vault.getResourcePath(f)) === wanted) ?? named;
-}
-
 /** The element factory of `freezeRenderedDom` (Obsidian's global `createEl`); a test passes its own. */
 const FREEZE_PORTS: ExportFreezePorts = { createEl: (tag) => createEl(tag) };
 
@@ -75,14 +62,11 @@ export function createAssemblerDeps(app: App, renderOverrides: RenderOverrides =
     async readImage(src, sourcePath): Promise<ImageSource | null> {
       // A picture drawn into the page itself (a frozen canvas, an inline data URL) carries its bytes.
       if (/^data:image\//i.test(src)) return inlineImage(src);
-      // The renderer's resource URL, a wikilink or Markdown link from the front matter, or a bare path. A remote
-      // address is not a vault file (`resolveLinkTarget` answers "external"), so it never turns into a local namesake.
-      let file: TFile | null;
-      if (/^(app|capacitor):/i.test(src)) file = fileBehindResourceUrl(app, src, sourcePath);
-      else {
-        const hit = resolveLinkTarget(app, src, sourcePath, { exactPath: true });
-        file = hit.ok ? hit.file : null;
-      }
+      // The renderer's resource URL, a wikilink or Markdown link from the front matter, or a bare path. A remote address and a
+      // resource URL no vault file claims are not vault files (`resolveLinkTarget` answers "external"), so neither turns into a
+      // local namesake.
+      const hit = resolveLinkTarget(app, src, sourcePath, { exactPath: true });
+      const file = hit.ok ? hit.file : null;
       if (!file) return null;
       return { data: new Uint8Array(await app.vault.readBinary(file)), path: file.path };
     },
