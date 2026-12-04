@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.117.0"
+      "ref": "0.118.0"
     },
     "code-kit": {
-      "ref": "0.97.0"
+      "ref": "0.100.0"
     }
   },
   "targets": [
@@ -37,7 +37,8 @@
         "zip",
         "debounce",
         "filename-policy",
-        "data-url"
+        "data-url",
+        "cli-contract"
       ]
     },
     {
@@ -87,7 +88,8 @@
         "open-note",
         "sidebar-view",
         "main-markdown-view",
-        "plugin-api"
+        "plugin-api",
+        "cli-actions"
       ],
       "rewrite": [
         [
@@ -106,7 +108,8 @@
       "from": "src/testing",
       "modules": [
         "kit-css",
-        "linear-probe"
+        "linear-probe",
+        "obsidian-mock"
       ]
     }
   ]

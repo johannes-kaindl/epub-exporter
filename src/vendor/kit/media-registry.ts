@@ -1,4 +1,4 @@
-// vendored from code-kit@0.97.0, src/ts/pure/media-registry.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.100.0, src/ts/pure/media-registry.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Medien-Registry für Pakete — jeder Medieninhalt bekommt genau einen Dateinamen unter `media/`, gebildet aus der
  *  SHA-256-Prüfsumme des Inhalts und der Dateiendung des erkannten Typs. Obsidian-frei, ohne I/O, ohne Uhr, ohne Zufall.
  *
