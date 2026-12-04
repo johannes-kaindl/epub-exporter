@@ -1,18 +1,15 @@
 // src/main.ts
-import { Plugin, Notice, TFile, TFolder, Menu, getLanguage, normalizePath, WorkspaceLeaf } from "obsidian";
+import { Plugin, Notice, TFile, TFolder, Menu, getLanguage, WorkspaceLeaf } from "obsidian";
 import { isInFolder } from "./vendor/kit/folder-scope";
-import { assembleBook, BookSource, type ChapterRenderFinding } from "./obsidian/book-assembler";
-import { buildEpub } from "./core/epub-builder";
-import { createAssemblerDeps } from "./obsidian/deps";
+import type { BookSource, ChapterRenderFinding } from "./obsidian/book-assembler";
+import { exportBook } from "./obsidian/export";
 import { renderNoteFindingMessage } from "./vendor/kit-obsidian/render-note-strings";
-import { writeEpub } from "./obsidian/output";
 import { sanitizeBase } from "./core/output-path";
 import { EpubSettingTab } from "./obsidian/settings-tab";
 import { installUpdateOnShow } from "./vendor/kit-obsidian/settings_walker";
 import { coerceSettings, EpubExporterSettings, toFolderBookOptions } from "./obsidian/settings";
 import { registerI18n } from "./i18n/strings";
 import { getLang, pickLang, setLang, t } from "./vendor/kit/i18n";
-import { vaultDirname } from "./vendor/kit/vault-path";
 import { EpubHubView, VIEW_TYPE_EPUB_HUB, resolveTargetFile, SidebarBridge } from "./obsidian/hub-view";
 import { NO_COPY_TEXT } from "./obsidian/sidebar-render";
 import { buildFolderSnapshot, buildSnapshot, resolveFolderSource } from "./obsidian/sidebar-bridge";
@@ -29,6 +26,8 @@ import { CoverModal } from "./obsidian/cover-modal";
 import { readImageApi } from "./obsidian/image-api";
 import { createCoverPort, generateCoverFor } from "./obsidian/cover";
 import { insertBookFrontmatter } from "./obsidian/book-frontmatter";
+import { cliState, epubCliActions } from "./obsidian/cli";
+import { registerCliActions } from "./vendor/kit-obsidian/cli-actions";
 import { buildCoverPrompt } from "./core/cover-prompt";
 import { ensureImageApiReady } from "./core/image-api";
 import { reorderSpine } from "./core/spine-reorder";
@@ -120,6 +119,9 @@ export default class EpubExporterPlugin extends Plugin {
     // The explorer is where the user renames: the folder mode follows a rename or move of the chosen folder or of any folder above it.
     // Registered here, before the sidebar's own listeners, so the selection is already the new path when the sidebar redraws.
     this.registerEvent(this.app.vault.on("rename", (file, oldPath: string) => { this.followRename(oldPath, file.path); }));
+
+    // The commands at the Obsidian CLI (`epub-exporter:status` and the actions of `obsidian/cli.ts`); nothing on an app without the API.
+    registerCliActions(this, epubCliActions(() => this.settings), { state: () => cliState(this.settings) });
 
     // Gotcha Z.37: never auto-open unconditionally — gated on the setting and onLayoutReady.
     this.app.workspace.onLayoutReady(() => {
@@ -229,37 +231,21 @@ export default class EpubExporterPlugin extends Plugin {
     await this.exportSource({ kind: "note", path: file.path });
   }
 
+  /** The export from the surface: the core returns what happened (`exportBook`), the notices are said here. */
   private async exportSource(source: BookSource): Promise<void> {
     try {
-      const deps = createAssemblerDeps(this.app);
-      const { book, simplifiedCount, simplifiedKinds, missing, renderFindings } = await assembleBook(deps, source, {
-        defaultLanguage: this.settings.defaultLanguage,
-      });
-      // A hidden window is not drawn (kit renderer): the chapters would be empty, so nothing is written.
-      if (renderFindings.some((r) => r.finding.kind === "window-hidden")) { new Notice(t("notice.renderHidden")); return; }
-      if (book.chapters.length === 0) { new Notice(t("notice.noChapters")); return; }
-      // Stamp the real modification time (EPUB3 dcterms:modified) — the engine leaves it to the plugin.
-      book.metadata.modified = new Date().toISOString().replace(/\.\d+Z$/, "Z");
-
-      const bytes = buildEpub(book);
-      const { noteDir, baseName } = this.outputContextFor(source, book.metadata.title);
-      const attachmentPath = this.settings.outputDestination === "attachmentFolder"
-        ? await this.attachmentPathFor(source.path, baseName)
-        : "";
-
-      await writeEpub(this.app, bytes, this.settings.outputDestination, {
-        baseName,
-        noteDir,
-        customFolder: this.settings.customFolder,
-        attachmentPath,
-      });
-
-      if (missing.length > 0) new Notice(t("notice.brokenEmbed", missing.length));
-      this.showRenderFindings(renderFindings);
-      if (simplifiedCount > 0) {
-        const top = Object.entries(simplifiedKinds).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([kind, n]) => `${kind} ${n}`).join(", ");
-        console.debug("EPUB Exporter: simplified elements by kind", simplifiedKinds);
-        new Notice(t("notice.simplified", simplifiedCount, top));
+      const result = await exportBook(this.app, this.settings, source);
+      if (!result.ok) {
+        new Notice(t(result.reason === "window-hidden" ? "notice.renderHidden" : "notice.noChapters"));
+        return;
+      }
+      if (result.savedPath !== null) new Notice(t("notice.saved", result.savedPath));
+      if (result.missing.length > 0) new Notice(t("notice.brokenEmbed", result.missing.length));
+      this.showRenderFindings(result.renderFindings);
+      if (result.simplifiedCount > 0) {
+        const top = Object.entries(result.simplifiedKinds).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([kind, n]) => `${kind} ${n}`).join(", ");
+        console.debug("EPUB Exporter: simplified elements by kind", result.simplifiedKinds);
+        new Notice(t("notice.simplified", result.simplifiedCount, top));
       }
     } catch (e) {
       console.error("EPUB Exporter: export failed", e);
@@ -274,22 +260,6 @@ export default class EpubExporterPlugin extends Plugin {
     const lang = getLang() === "de" ? "de" : "en";
     for (const r of renderFindings.slice(0, 3)) new Notice(t("notice.renderFinding", r.notePath, renderNoteFindingMessage(r.finding, { lang })));
     if (renderFindings.length > 3) new Notice(t("notice.renderFindingsMore", renderFindings.length - 3));
-  }
-
-  // The note directory + display base name for the output path.
-  private outputContextFor(source: BookSource, title: string): { noteDir: string; baseName: string } {
-    if (source.kind === "folder") {
-      const parent = vaultDirname(source.path);
-      return { noteDir: parent, baseName: title };
-    }
-    const file = this.app.vault.getFileByPath(source.path);
-    const dir = file?.parent ? file.parent.path : "";
-    return { noteDir: dir === "/" ? "" : dir, baseName: title };
-  }
-
-  private async attachmentPathFor(sourcePath: string, baseName: string): Promise<string> {
-    const safeBaseName = sanitizeBase(baseName);
-    return normalizePath(await this.app.fileManager.getAvailablePathForAttachment(`${safeBaseName}.epub`, sourcePath));
   }
 
   private async insertFrontmatterFor(file: TFile | null): Promise<void> {

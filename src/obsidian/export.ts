@@ -1,0 +1,134 @@
+// The export as a function with a result: the surface (main.ts) says its notices from the result, the CLI (cli.ts) builds its
+// answer from it. Nothing here shows a notice. (The share destination hands over through the kit, which asks and reports itself.)
+import { normalizePath, type App } from "obsidian";
+import { assembleBook, planBook, type AssemblerDeps, type BookPlan, type BookSource, type ChapterRenderFinding } from "./book-assembler";
+import { createAssemblerDeps } from "./deps";
+import { writeEpub } from "./output";
+import type { EpubExporterSettings } from "./settings";
+import { buildEpub } from "../core/epub-builder";
+import { parseBookMetadata } from "../core/frontmatter";
+import { resolveOutputPath, sanitizeBase } from "../core/output-path";
+import { vaultDirname } from "../vendor/kit/vault-path";
+
+/**
+ * The path an attachment named `fileName` of `sourcePath` would get, found without creating anything; `null` when it cannot be
+ * told. `fileManager.getAvailablePathForAttachment` CREATES a missing attachment folder (read in the app bundle 1.16.0), so a
+ * dry run must not call it blindly.
+ */
+export type AttachmentPeek = (app: App, fileName: string, sourcePath: string) => Promise<string | null>;
+
+/** The place for the kit's helper (announced for the next obsidian-kit tag). Until it is vendored, the path cannot be told. */
+export const peekAttachmentPath: AttachmentPeek = async () => null;
+
+export interface ExportPorts {
+  deps: AssemblerDeps;
+  /** The kit renderer does not draw in a hidden window; the chapters would be empty. */
+  windowHidden(): boolean;
+  /** Used by the dry run only ({@link AttachmentPeek}); the real run asks Obsidian. */
+  peekAttachmentPath: AttachmentPeek;
+}
+
+export function createExportPorts(app: App): ExportPorts {
+  return { deps: createAssemblerDeps(app), windowHidden: () => activeDocument.visibilityState === "hidden", peekAttachmentPath };
+}
+
+export interface ExportPlan {
+  source: BookSource;
+  book: BookPlan;
+  /** The book title; it names the file. */
+  title: string;
+}
+
+/** What an export of `source` would write: reads notes only. */
+export async function planExport(ports: ExportPorts, source: BookSource): Promise<ExportPlan> {
+  const book = await planBook(ports.deps, source);
+  const { title } = parseBookMetadata(book.frontmatter, { fallbackTitle: book.fallbackTitle, defaultLanguage: "" });
+  return { source, book, title };
+}
+
+/** Why an export would write nothing right now. */
+export type ExportStop = "no-chapters" | "window-hidden";
+
+export function exportStop(ports: ExportPorts, plan: ExportPlan): ExportStop | null {
+  if (plan.book.chapters.length === 0) return "no-chapters";
+  return ports.windowHidden() ? "window-hidden" : null;
+}
+
+export type ExportResult =
+  | { ok: false; reason: ExportStop }
+  | {
+      ok: true;
+      /** `null`: handed over through the system (share destination). */
+      savedPath: string | null;
+      /** A file of that name was there and got new content. */
+      replaced: boolean;
+      chapterCount: number;
+      missing: string[];
+      simplifiedCount: number;
+      simplifiedKinds: Record<string, number>;
+      renderFindings: ChapterRenderFinding[];
+    };
+
+/** The folder the book counts as lying in, for "beside the note". */
+function noteDirOf(app: App, source: BookSource): string {
+  if (source.kind === "folder") return vaultDirname(source.path);
+  const parent = app.vault.getFileByPath(source.path)?.parent;
+  const dir = parent ? parent.path : "";
+  return dir === "/" ? "" : dir;
+}
+
+const attachmentName = (title: string): string => `${sanitizeBase(title)}.epub`;
+
+/** The attachment path of the real run. Obsidian creates a missing attachment folder on the way. */
+async function attachmentPathFor(app: App, source: BookSource, title: string): Promise<string> {
+  return normalizePath(await app.fileManager.getAvailablePathForAttachment(attachmentName(title), source.path));
+}
+
+/** The folder, name and settings values the output path is built from. `attachmentPath` stays empty for the other destinations. */
+function outputContext(app: App, settings: EpubExporterSettings, source: BookSource, title: string, attachmentPath: string) {
+  return { baseName: title, noteDir: noteDirOf(app, source), customFolder: settings.customFolder, attachmentPath };
+}
+
+export type ExportDestination =
+  | { ok: true; path: string; replaces: boolean }
+  | { ok: false; reason: "share" | "attachment-folder-unknown" };
+
+/** The path the export of `plan` writes to, found without writing anything. */
+export async function previewDestination(app: App, settings: EpubExporterSettings, ports: ExportPorts, plan: ExportPlan): Promise<ExportDestination> {
+  const dest = settings.outputDestination;
+  if (dest === "share") return { ok: false, reason: "share" };
+  let attachmentPath = "";
+  if (dest === "attachmentFolder") {
+    const peeked = await ports.peekAttachmentPath(app, attachmentName(plan.title), plan.source.path);
+    if (peeked === null) return { ok: false, reason: "attachment-folder-unknown" };
+    attachmentPath = peeked;
+  }
+  const path = resolveOutputPath(dest, outputContext(app, settings, plan.source, plan.title, attachmentPath));
+  if (path === null) return { ok: false, reason: "share" };
+  return { ok: true, path, replaces: await app.vault.adapter.exists(path) };
+}
+
+/** Draws the chapters of `plan` and writes the book to the destination of the settings. Throws when reading or writing fails. */
+export async function runExport(app: App, settings: EpubExporterSettings, ports: ExportPorts, plan: ExportPlan): Promise<ExportResult> {
+  const stop = exportStop(ports, plan);
+  if (stop) return { ok: false, reason: stop };
+  const { book, simplifiedCount, simplifiedKinds, missing, renderFindings } = await assembleBook(
+    ports.deps, plan.source, { defaultLanguage: settings.defaultLanguage }, plan.book,
+  );
+  // The window can be hidden while the chapters are drawn: then they are empty, and nothing is written.
+  if (renderFindings.some((r) => r.finding.kind === "window-hidden")) return { ok: false, reason: "window-hidden" };
+  // Stamp the real modification time (EPUB3 dcterms:modified) — the engine leaves it to the plugin.
+  book.metadata.modified = new Date().toISOString().replace(/\.\d+Z$/, "Z");
+
+  const bytes = buildEpub(book);
+  const title = book.metadata.title;
+  const attachmentPath = settings.outputDestination === "attachmentFolder" ? await attachmentPathFor(app, plan.source, title) : "";
+  const { savedPath, replaced } = await writeEpub(app, bytes, settings.outputDestination, outputContext(app, settings, plan.source, title, attachmentPath));
+
+  return { ok: true, savedPath, replaced, chapterCount: book.chapters.length, missing, simplifiedCount, simplifiedKinds, renderFindings };
+}
+
+/** Plan and run in one: what the surface calls. */
+export async function exportBook(app: App, settings: EpubExporterSettings, source: BookSource, ports: ExportPorts = createExportPorts(app)): Promise<ExportResult> {
+  return runExport(app, settings, ports, await planExport(ports, source));
+}

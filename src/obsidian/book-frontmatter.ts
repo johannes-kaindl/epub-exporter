@@ -20,6 +20,19 @@ function templateFields(): Record<string, FmValue | FmLiteral> {
   return out;
 }
 
+/** What adding the book template to this text gives: each field only if absent. Pure; the insert and its preview share it. */
+function patchBookFrontmatter(text: string): FrontmatterPatchResult {
+  return patchFrontmatter(text, { ensure: templateFields(), create: true, protect: [] });
+}
+
+const outcomeOf = (patched: FrontmatterPatchResult): InsertFrontmatterResult =>
+  patched.ok ? { ok: true, changed: patched.changed } : { ok: false, reason: patched.reason };
+
+/** What `insertBookFrontmatter` would do to the note as it is now; reads only. */
+export async function previewBookFrontmatter(app: App, file: TFile): Promise<InsertFrontmatterResult> {
+  return outcomeOf(patchBookFrontmatter(await app.vault.read(file)));
+}
+
 /**
  * Adds the book template to a note: each field only if absent, never an overwrite.
  *
@@ -30,13 +43,9 @@ function templateFields(): Record<string, FmValue | FmLiteral> {
 export async function insertBookFrontmatter(app: App, file: TFile): Promise<InsertFrontmatterResult> {
   let result: InsertFrontmatterResult = { ok: true, changed: false };
   await app.vault.process(file, (text) => {
-    const patched = patchFrontmatter(text, { ensure: templateFields(), create: true, protect: [] });
-    if (!patched.ok) {
-      result = { ok: false, reason: patched.reason };
-      return text;
-    }
-    result = { ok: true, changed: patched.changed };
-    return patched.content;
+    const patched = patchBookFrontmatter(text);
+    result = outcomeOf(patched);
+    return patched.ok ? patched.content : text;
   });
   return result;
 }

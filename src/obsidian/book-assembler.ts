@@ -62,10 +62,28 @@ export interface AssembledBook {
   renderFindings: ChapterRenderFinding[];
 }
 
-interface ChapterPlan {
+export interface ChapterPlan {
   title: string;
   body: string; // markdown to render
   sourcePath: string;
+}
+
+/** What an export will contain, read from the notes without drawing anything. */
+export interface BookPlan {
+  kind: "book" | "note" | "folder";
+  /** The chapters in reading order, one per file of the EPUB. */
+  chapters: ChapterPlan[];
+  /** Embeds without a target, and folder notes that could not be read. */
+  missing: string[];
+  /** The metadata block of the book (empty for a folder). */
+  frontmatter: Record<string, unknown>;
+  /** The title when the block names none. */
+  fallbackTitle: string;
+  /** The note a cover path of the block is resolved from. */
+  metadataSourcePath: string;
+  toc?: TocEntry[];
+  /** Folder books only: the chapter index a link target points at. */
+  resolveFolderLink: ((target: string, fromPath: string) => number | null) | null;
 }
 
 /** The nested table of contents of a folder tree. `indexOf` gives the chapter index of a page path.
@@ -144,19 +162,17 @@ function bookImages(read: AssemblerDeps["readImage"]) {
   };
 }
 
-export async function assembleBook(
-  deps: AssemblerDeps,
-  source: BookSource,
-  opts: { defaultLanguage: string; rng?: () => number }
-): Promise<AssembledBook> {
+/** Which chapters an export of `source` has: reads notes, draws nothing, writes nothing. */
+export async function planBook(deps: AssemblerDeps, source: BookSource): Promise<BookPlan> {
   const missing: string[] = [];
   let frontmatter: Record<string, unknown> = {};
   let fallbackTitle = "Untitled";
   const plans: ChapterPlan[] = [];
   let metadataSourcePath = source.path;
+  let kind: BookPlan["kind"] = "folder";
 
   let toc: TocEntry[] | undefined;
-  let folderResolver: ((target: string, fromPath: string) => number | null) | null = null;
+  let folderResolver: BookPlan["resolveFolderLink"] = null;
 
   if (source.kind === "folder") {
     const notes = new Map<string, NoteData>();
@@ -179,7 +195,8 @@ export async function assembleBook(
     if (!root) {
       throw new Error(`Cannot read note: ${source.path}`);
     }
-    if (isBookNote(root.frontmatter)) {
+    kind = isBookNote(root.frontmatter) ? "book" : "note";
+    if (kind === "book") {
       frontmatter = root.frontmatter;
       fallbackTitle = root.basename;
       metadataSourcePath = root.path;
@@ -211,6 +228,28 @@ export async function assembleBook(
       plans.push({ title: chapterTitle(root), body: root.body, sourcePath: root.path });
     }
   }
+
+  return {
+    kind,
+    chapters: plans,
+    missing,
+    frontmatter,
+    fallbackTitle,
+    metadataSourcePath,
+    ...(toc ? { toc } : {}),
+    resolveFolderLink: folderResolver,
+  };
+}
+
+export async function assembleBook(
+  deps: AssemblerDeps,
+  source: BookSource,
+  opts: { defaultLanguage: string; rng?: () => number },
+  planned?: BookPlan
+): Promise<AssembledBook> {
+  const outline = planned ?? (await planBook(deps, source));
+  const { chapters: plans, frontmatter, fallbackTitle, metadataSourcePath, toc, resolveFolderLink: folderResolver } = outline;
+  const missing = [...outline.missing];
 
   // Build the cross-chapter link map (path/basename -> chapter file).
   const linkMap = new Map<string, string>();

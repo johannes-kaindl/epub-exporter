@@ -4,10 +4,14 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- **Commands at the Obsidian command line** (Obsidian 1.12.2 or newer, answers in English, `format=json` for scripts): `epub-exporter:status` (settings and the available commands), `epub-exporter:chapters` (the chapters an export of a note or folder would have; without a target, of the active note), `epub-exporter:export` (a note or folder to the output destination of the settings, with `dry-run`) and `epub-exporter:insert-frontmatter` (the missing book fields of a note, with `dry-run`). An export is refused while the window is hidden, while the output destination is "Share / open in another app", or when there is no chapter. For the destination "attachment folder" the dry run is refused for now: Obsidian's way to ask for the path creates a missing folder.
+
 ### Changed
 
 - A picture source that points into Obsidian (`app:`, `capacitor:`) is resolved to its vault file by the shared building block; one that belongs to no file is no longer replaced by a vault file of the same name.
-- obsidian-kit 0.117.0 (code-kit stays at 0.97.0).
+- obsidian-kit 0.118.0 and code-kit 0.100.0.
 
 ## [0.10.0] — 2026-12-02
 

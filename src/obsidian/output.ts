@@ -1,5 +1,5 @@
 // src/obsidian/output.ts
-import { App, Notice } from "obsidian";
+import { App } from "obsidian";
 import { ensureDir } from "../vendor/kit/ensure-dir";
 import { OutputDestination, resolveOutputPath, sanitizeBase } from "../core/output-path";
 import { getLang, t } from "../vendor/kit/i18n";
@@ -13,7 +13,7 @@ export async function writeEpub(
   bytes: Uint8Array,
   dest: OutputDestination,
   ctx: { baseName: string; noteDir: string; customFolder: string; attachmentPath: string }
-): Promise<{ savedPath: string | null }> {
+): Promise<{ savedPath: string | null; replaced: boolean }> {
   const adapter = app.vault.adapter;
   const safe = `${sanitizeBase(ctx.baseName)}.epub`;
 
@@ -22,7 +22,7 @@ export async function writeEpub(
     // hand-over (share sheet, else the default app) are the kit's `shareExport`; the notice texts stay ours.
     const base = getLang() === "de" ? SHARE_EXPORT_STRINGS_DE : SHARE_EXPORT_STRINGS_EN;
     await shareExport(app, bytes, { dir: ".epub-export", fileName: safe, mime: MIME, strings: { ...base, done: t("notice.shared") } });
-    return { savedPath: null };
+    return { savedPath: null, replaced: false };
   }
 
   const path = resolveOutputPath(dest, {
@@ -32,11 +32,11 @@ export async function writeEpub(
     attachmentPath: ctx.attachmentPath,
   });
   // Only "share" yields null; the guard keeps TypeScript happy and is defensive.
-  if (path === null) return { savedPath: null };
+  if (path === null) return { savedPath: null, replaced: false };
+  const replaced = await adapter.exists(path);
   const dir = vaultDirname(path);
   // The EPUB is written through the adapter as well, so the adapter store is enough (no vault object follows).
   if (dir) await ensureDir(adapter, dir);
   await adapter.writeBinary(path, bytes.buffer as ArrayBuffer);
-  new Notice(t("notice.saved", path));
-  return { savedPath: path };
+  return { savedPath: path, replaced };
 }

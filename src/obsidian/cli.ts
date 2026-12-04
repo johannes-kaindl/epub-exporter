@@ -1,0 +1,231 @@
+// The plugin's actions at the Obsidian CLI (`epub-exporter:<name>`), under the contract of the kit (`cli-actions`).
+// Each action translates parameters into the call the surface makes and the result into an answer; the work itself is in
+// `export.ts`, `book-frontmatter.ts` and `sidebar-bridge.ts`. The answers are English and do not go through the plugin's i18n.
+import type { App, TFile } from "obsidian";
+import { cliTargetLabel, type CliAction, type CliCall, type CliTarget } from "../vendor/kit-obsidian/cli-actions";
+import { renderNoteFindingMessage } from "../vendor/kit-obsidian/render-note-strings";
+import { CliActionError, type CliOutcome } from "../vendor/kit/cli-contract";
+import type { BookSource } from "./book-assembler";
+import { previewBookFrontmatter, insertBookFrontmatter, type InsertFrontmatterResult } from "./book-frontmatter";
+import {
+  createExportPorts, exportStop, planExport, previewDestination, runExport,
+  type ExportPlan, type ExportPorts, type ExportStop,
+} from "./export";
+import { toFolderBookOptions, type EpubExporterSettings, type OutputDestination } from "./settings";
+import { resolveFolderSource } from "./sidebar-bridge";
+
+const DESTINATION_NAMES: Record<OutputDestination, string> = {
+  besideNote: "beside-note",
+  attachmentFolder: "attachment-folder",
+  customFolder: "custom-folder",
+  share: "share",
+};
+
+/** A settings value as one line of at most 200 characters, as the status command may show it. */
+function shortText(value: string): string {
+  const chars = Array.from(value.replace(/[\r\n]+/g, " "));
+  return chars.length <= 200 ? chars.join("") : `${chars.slice(0, 199).join("")}…`;
+}
+
+/** What `epub-exporter:status` shows: settings and switches, nothing about image generation. */
+export function cliState(s: EpubExporterSettings): Record<string, unknown> {
+  return {
+    output_destination: DESTINATION_NAMES[s.outputDestination] ?? shortText(String(s.outputDestination)),
+    output_folder: shortText(s.customFolder),
+    default_language: shortText(s.defaultLanguage),
+    open_sidebar_on_startup: s.openSidebarOnStartup,
+    folder_number_prefix: s.folderNumberPrefix,
+    folder_page_title: shortText(s.folderPageTitle),
+    work_dir: shortText(s.workDir),
+    use_work_copy: s.useWorkCopy,
+    consolidate_chapter_mode: shortText(s.consolidateChapterMode),
+    consolidate_asset_mode: shortText(s.consolidateAssetMode),
+  };
+}
+
+/** What an action was pointed at: the source an export would read and how the answer names it. */
+interface Pointed {
+  source: BookSource;
+  label: string;
+  /** A folder read from its working copy (the switch is on and the copy exists). */
+  fromWorkCopy: boolean;
+}
+
+function markdownFile(file: TFile): TFile {
+  if (file.extension === "md") return file;
+  throw new CliActionError("usage", `${file.path} is not a Markdown note`, "Give a note (.md).");
+}
+
+function pointedAt(app: App, settings: EpubExporterSettings, target: CliTarget): Pointed {
+  if (target.kind === "file") return { source: { kind: "note", path: markdownFile(target.file).path }, label: target.file.path, fromWorkCopy: false };
+  if (target.kind !== "folder" || target.folder.isRoot()) {
+    throw new CliActionError("usage", "the whole vault cannot be exported as one book", "Give a folder below the root.");
+  }
+  const { sourcePath } = resolveFolderSource(app, target.folder.path, settings);
+  const fromWorkCopy = sourcePath !== target.folder.path;
+  return {
+    source: { kind: "folder", path: sourcePath, options: toFolderBookOptions(settings) },
+    label: `${cliTargetLabel(target)}${fromWorkCopy ? ` (read from its working copy ${sourcePath})` : ""}`,
+    fromWorkCopy,
+  };
+}
+
+const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+function sourceData(pointed: Pointed): Record<string, unknown> {
+  return { source_path: pointed.source.path, from_work_copy: pointed.fromWorkCopy };
+}
+
+async function listChapters(app: App, settings: EpubExporterSettings, ports: ExportPorts, call: CliCall): Promise<CliOutcome> {
+  let target = call.target;
+  const active = target === null;
+  if (target === null) {
+    const file = app.workspace.getActiveFile();
+    if (!file || file.extension !== "md") {
+      throw new CliActionError("refused", "no note is active", "Name one with path=, file= or folder=.");
+    }
+    target = { kind: "file", file, by: "path" };
+  }
+  const pointed = pointedAt(app, settings, target);
+  const { book, title } = await planExport(ports, pointed.source);
+  const chapters = book.chapters.map((c) => ({ title: c.title, source: c.sourcePath }));
+  return {
+    summary: `${active ? "The active note " : ""}${pointed.label} would export as "${title}" with ${plural(chapters.length, "chapter")}.`,
+    details: [
+      ...chapters.map((c, i) => `${i + 1}. ${c.title} (${c.source})`),
+      ...book.missing.map((m) => `missing: ${m}`),
+    ],
+    effect: "none",
+    data: { ...sourceData(pointed), active_note: active, kind: book.kind, title, chapters, missing: book.missing },
+  };
+}
+
+const SHARE_REFUSAL = (): CliActionError => new CliActionError(
+  "refused",
+  'the output destination is "Share / open in another app", which opens a dialog of the system',
+  'Change "Output destination" in the settings of the plugin to a place in the vault.',
+);
+
+function stopRefusal(stop: ExportStop, label: string): CliActionError {
+  if (stop === "window-hidden") {
+    return new CliActionError("refused", "the Obsidian window is hidden, so the chapters would not be drawn", "Bring the window to the front and run it again.");
+  }
+  return new CliActionError("refused", `${label} has no chapters to export`, "A book note needs an embed that resolves; a folder needs a note.");
+}
+
+/** Everything both halves of `export` check before anything else: the destination, the target, whether it can run now. */
+async function preparedExport(app: App, settings: EpubExporterSettings, ports: ExportPorts, call: CliCall): Promise<{ pointed: Pointed; plan: ExportPlan }> {
+  if (settings.outputDestination === "share") throw SHARE_REFUSAL();
+  if (call.target === null) throw new CliActionError("usage", "export needs a target", "Give path=, file= or folder=.");
+  const pointed = pointedAt(app, settings, call.target);
+  const plan = await planExport(ports, pointed.source);
+  const stop = exportStop(ports, plan);
+  if (stop) throw stopRefusal(stop, pointed.label);
+  return { pointed, plan };
+}
+
+async function previewExport(app: App, settings: EpubExporterSettings, ports: ExportPorts, call: CliCall): Promise<CliOutcome> {
+  const { pointed, plan } = await preparedExport(app, settings, ports, call);
+  const destination = await previewDestination(app, settings, ports, plan);
+  if (!destination.ok) {
+    if (destination.reason === "share") throw SHARE_REFUSAL();
+    throw new CliActionError("refused", "the path in the attachment folder cannot be told without creating that folder", "Run without dry-run, or choose another output destination.");
+  }
+  const { path, replaces } = destination;
+  const chapters = plan.book.chapters.length;
+  return {
+    summary: `Would export ${pointed.label} to ${path} (${plural(chapters, "chapter")}${replaces ? ", replacing the file there" : ""}).`,
+    details: plan.book.missing.map((m) => `missing: ${m}`),
+    effect: replaces ? "changed" : "created",
+    paths: [path],
+    data: { ...sourceData(pointed), title: plan.title, chapter_count: chapters, missing: plan.book.missing },
+  };
+}
+
+async function doExport(app: App, settings: EpubExporterSettings, ports: ExportPorts, call: CliCall): Promise<CliOutcome> {
+  const { pointed, plan } = await preparedExport(app, settings, ports, call);
+  const result = await runExport(app, settings, ports, plan);
+  if (!result.ok) throw stopRefusal(result.reason, pointed.label);
+  // "share" is refused above; a run that wrote has a path.
+  if (result.savedPath === null) throw SHARE_REFUSAL();
+  const path = result.savedPath;
+  const findings = result.renderFindings.map((r) => ({
+    note: r.notePath, kind: r.finding.kind, message: renderNoteFindingMessage(r.finding, { lang: "en" }),
+  }));
+  return {
+    summary: `Exported ${pointed.label} to ${path} (${plural(result.chapterCount, "chapter")}${result.replaced ? ", replacing the file there" : ""}).`,
+    details: [
+      ...result.missing.map((m) => `missing: ${m}`),
+      ...findings.map((f) => `finding in ${f.note}: ${f.message}`),
+      ...Object.entries(result.simplifiedKinds).map(([kind, n]) => `simplified: ${kind} ${n}`),
+    ],
+    effect: result.replaced ? "changed" : "created",
+    paths: [path],
+    data: {
+      ...sourceData(pointed), title: plan.title, chapter_count: result.chapterCount, missing: result.missing,
+      simplified: { count: result.simplifiedCount, kinds: result.simplifiedKinds }, findings,
+    },
+  };
+}
+
+function targetNote(call: CliCall): TFile {
+  if (call.target?.kind !== "file") throw new CliActionError("usage", "this action needs one note", "Give path= or file=.");
+  return markdownFile(call.target.file);
+}
+
+/** The answer for an insert, planned (`preview`) or done. A block that cannot be read is `refused`: nothing was written. */
+function frontmatterOutcome(path: string, result: InsertFrontmatterResult, preview: boolean): CliOutcome {
+  if (!result.ok) {
+    throw new CliActionError("refused", `the frontmatter of ${path} cannot be read (${result.reason}); nothing was written`, "Repair the block in the note first.");
+  }
+  if (!result.changed) return { summary: `${path} already has every book field.`, effect: "unchanged", data: { note: path } };
+  return {
+    summary: preview ? `Would add the missing book fields to the frontmatter of ${path}.` : `Added the missing book fields to the frontmatter of ${path}.`,
+    effect: "changed",
+    paths: [path],
+    data: { note: path },
+  };
+}
+
+/** The actions of this plugin. `current` is read once per call; `ports` exists so that a test can draw without a window. */
+export function epubCliActions(current: () => EpubExporterSettings, ports: (app: App) => ExportPorts = createExportPorts): CliAction[] {
+  // A call works on one reading of the settings: a destination changed while the chapters are drawn does not redirect the run.
+  const settings = (): EpubExporterSettings => ({ ...current() });
+  return [
+    {
+      name: "chapters",
+      description: "List the chapters an export of a note or folder would have; without a target, of the active note.",
+      writes: false,
+      scope: ["path", "file", "folder"],
+      run: (call) => listChapters(call.app, settings(), ports(call.app), call),
+    },
+    {
+      name: "export",
+      description: "Export a note or a folder as an EPUB to the output destination of the settings; a file of the same name is replaced.",
+      writes: true,
+      dryRun: true,
+      scope: ["path", "file", "folder"],
+      writesTo: { description: "The output destination of the settings (beside the note or folder, the attachment folder, or the custom folder).", state: "output_destination" },
+      preview: (call) => previewExport(call.app, settings(), ports(call.app), call),
+      run: (call) => doExport(call.app, settings(), ports(call.app), call),
+    },
+    {
+      name: "insert-frontmatter",
+      description: "Add the missing book fields to the frontmatter of a note; existing fields stay as they are.",
+      writes: true,
+      dryRun: true,
+      scope: ["path", "file"],
+      preview: async (call) => {
+        const file = targetNote(call);
+        return frontmatterOutcome(file.path, await previewBookFrontmatter(call.app, file), true);
+      },
+      run: async (call) => {
+        const file = targetNote(call);
+        const planned = await previewBookFrontmatter(call.app, file);
+        // Nothing to add, or a block that cannot be read: the note is not even opened for writing.
+        if (!planned.ok || !planned.changed) return frontmatterOutcome(file.path, planned, false);
+        return frontmatterOutcome(file.path, await insertBookFrontmatter(call.app, file), false);
+      },
+    },
+  ];
+}

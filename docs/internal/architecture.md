@@ -21,6 +21,10 @@ EPUB ist XHTML+CSS im ZIP; Obsidian rendert Markdown selbst zu HTML. Kern ist `d
 
 Die Arbeitskopie teilt sich: `src/core/work-copy.ts` ist pur (`workCopyPath` mit den Verweigerungsgründen, `planWorkCopy`), `src/obsidian/work-copy.ts` trägt den Vault-Zugriff über einen Port (`executeWorkCopy` mit Hilfsordner und Umbenennen, `collectVaultEntries`). `src/main.ts` hält die Ordner-Auswahl (`folderSelection`), registriert den einen Menüeintrag und das `rename`-Ereignis und verdrahtet die Handler des Ordnermodus; die Sidebar zeichnet ihn in `sidebar-render.ts` (Kontext `folder`, `FolderPreview` aus `sidebar-model.ts`), die Vorschau liest `buildFolderSnapshot` in `sidebar-bridge.ts` mit denselben Lesungen wie der Export.
 
+## Export-Kern und Befehle am Obsidian-CLI
+
+`book-assembler.ts` trennt Planen und Zeichnen: `planBook` liest nur (welche Kapitel, welche fehlenden Einbettungen), `assembleBook` zeichnet diesen Plan. `src/obsidian/export.ts` ist der Export mit Ergebnis und ohne Meldung (`planExport`, `previewDestination`, `runExport`, `exportBook`); die Oberfläche (`main.ts`) sagt ihre Meldungen aus dem Ergebnis. `src/obsidian/cli.ts` beschreibt die Aktionen für die Kit-Hilfe `cli-actions` (angemeldet in `onload`) und übersetzt nur Parameter und Antworten; die Antworten sind englisch und laufen nicht über die i18n. Der Probelauf darf `fileManager.getAvailablePathForAttachment` nicht rufen, wenn der Anhangordner fehlen könnte: der Aufruf legt ihn an (gelesen im App-Bundle 1.16.0). Dafür steht in `export.ts` der Port `AttachmentPeek`.
+
 ## Sidebar
 
 Ein kontextsensitives Panel: pure Render-Funktion (`sidebar-render.ts`, `sidebar-model.ts`) getrennt vom `ItemView`-Mount (`hub-view.ts`), Brücke zur Obsidian-Schicht in `sidebar-bridge.ts`. Gotchas: `.claude/rules/sidebar.md`.
