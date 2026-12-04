@@ -88,6 +88,57 @@ Right-click a folder in the file explorer and choose **Create EPUB**. The sideba
 - **Working copy.** Set a *Working directory* (a vault folder) in the settings. The panel's *Working copy* switch then offers *Create working copy*: the whole folder tree, images and attachments included, is copied to `<working directory>/<vault path of the folder>`. Preview and export read the copy, and the EPUB is written next to the copy. An existing copy is never overwritten, because you renamed things there, and nothing is copied back to the original. The copy is built in a helper folder next to the target and renamed at the end, so an interrupted copy never leaves a half copy under the target name; a leftover helper folder goes to the trash on the next try.
 - **Create book note from folder.** The panel also keeps the earlier import: it writes a book note with one embed per file of the folder (flat, in file name order). It used to be an entry in the folder's context menu.
 
+## Command line
+
+The plugin adds commands to Obsidian's command line interface (it has to be switched on in Obsidian's general settings; the interface exists since Obsidian 1.12.2, and this plugin needs 1.15.1 anyway). They run as `obsidian <command>`, work against the running desktop app and answer in English. Put `vault=<name>` **in front of** the command to pick a vault. Add `format=json` for scripts, and read `ok` in that answer to see whether the call succeeded.
+
+| Command | Parameters | What it does |
+|---|---|---|
+| `epub-exporter:status` | | Lists the commands and the settings that decide what an export does |
+| `epub-exporter:chapters` | `path=`, `file=` or `folder=`; none means the active note | Reads: the chapters an export would have, and embeds without a target |
+| `epub-exporter:export` | exactly one of `path=`, `file=`, `folder=`; `dry-run` | Writes the EPUB to the **Output destination** of the settings |
+| `epub-exporter:insert-frontmatter` | exactly one of `path=`, `file=`; `dry-run` | Adds the missing book fields to one note; existing fields stay as they are |
+
+`path=` is an exact path from the vault root, `file=` is resolved like a wikilink. `dry-run` writes nothing and names the file the real call would write.
+
+```text
+$ obsidian epub-exporter:chapters path=shelf/Garden.md
+shelf/Garden.md would export as "Garden Book" with 2 chapters.
+1. Roses (shelf/Roses.md)
+2. Tools (shelf/Tools.md)
+missing: Missing Chapter
+```
+
+A dry run and the export itself (answers shortened to the fields that carry the result):
+
+```text
+$ obsidian epub-exporter:export path=shelf/Garden.md dry-run format=json
+{"ok":true,"effect":"none","dry_run":true,"planned":{"effect":"created","paths":["shelf/Garden Book.epub"]}, …}
+
+$ obsidian epub-exporter:export path=shelf/Garden.md format=json
+{"ok":true,"effect":"created","paths":["shelf/Garden Book.epub"],"data":{"chapter_count":2,"missing":["Missing Chapter"], …}}
+```
+
+A second export to the same place answers `"effect":"changed"`: the file was replaced, without a question, as in the app. `insert-frontmatter` answers `changed` the first time and `unchanged` when nothing is missing:
+
+```text
+$ obsidian epub-exporter:insert-frontmatter path=Draft.md format=json
+{"ok":true,"effect":"changed","paths":["Draft.md"],"data":{"note":"Draft.md"}, …}
+```
+
+An export is refused, and nothing is written, when it cannot be done from a command line:
+
+```text
+$ obsidian epub-exporter:export path=Loose.md format=json
+{"ok":false,"error":{"code":"refused","message":"the output destination is \"Share / open in another app\", which opens a dialog of the system","hint":"Change \"Output destination\" in the settings of the plugin to a place in the vault."}, …}
+```
+
+It is also refused when there is no chapter and while the Obsidian window is hidden (the chapters would not be drawn). `insert-frontmatter` refuses a frontmatter block it cannot read.
+
+- **Besides the files in `paths`**, an export creates the folders that are missing on the way to its destination (custom folder, attachment folder). A folder export reads the working copy when that switch is on and the copy exists; it never creates one.
+- **Attachment folder:** the dry run creates nothing, not even the folder. In the rare case that the path cannot be told without Obsidian creating it, the dry run is refused and says so.
+- **Large books:** the answer comes when the file is written, so a large book can take longer than a minute. What the command line does with an answer after more than 60 seconds has not been measured.
+
 ## Configuration
 
 *Settings* → *Community plugins* → **EPUB Exporter**:

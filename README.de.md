@@ -86,6 +86,57 @@ Rechtsklick auf einen Ordner im Datei-Explorer, dann **EPUB erstellen**. Die Sei
 - **Arbeitskopie.** Lege in den Einstellungen ein *Arbeitsverzeichnis* fest (ein Ordner im Vault). Der Schalter *Arbeitskopie* im Panel bietet dann *Arbeitskopie anlegen*: Der ganze Ordnerbaum, mit Bildern und Anhängen, wird nach `<Arbeitsverzeichnis>/<Vault-Pfad des Ordners>` kopiert. Vorschau und Export lesen die Kopie, und das EPUB landet neben der Kopie. Eine vorhandene Kopie wird nie überschrieben, weil du dort umbenannt hast, und nichts geht ins Original zurück. Die Kopie entsteht in einem Hilfsordner neben dem Ziel und wird am Ende umbenannt; ein Abbruch hinterlässt so nie eine halbe Kopie unter dem Zielnamen, und ein liegen gebliebener Hilfsordner geht beim nächsten Versuch in den Papierkorb.
 - **Buch-Notiz aus Ordner anlegen.** Das Panel behält auch den früheren Import: Er schreibt eine Buch-Notiz mit einem Embed je Datei des Ordners (flach, in Dateinamen-Reihenfolge). Er war früher ein Eintrag im Kontextmenü des Ordners.
 
+## Kommandozeile
+
+Das Plugin ergänzt Befehle an Obsidians Kommandozeile (sie muss in Obsidians allgemeinen Einstellungen eingeschaltet sein; es gibt sie seit Obsidian 1.12.2, und dieses Plugin braucht ohnehin 1.15.1). Aufruf als `obsidian <befehl>`, gegen die laufende Desktop-App, die Antworten sind englisch. `vault=<name>` steht **vor** dem Befehl. Für Skripte `format=json` anhängen und am Feld `ok` ablesen, ob der Aufruf gelungen ist.
+
+| Befehl | Parameter | Was er tut |
+|---|---|---|
+| `epub-exporter:status` | | Nennt die Befehle und die Einstellungen, die über einen Export entscheiden |
+| `epub-exporter:chapters` | `path=`, `file=` oder `folder=`; ohne Angabe die aktive Notiz | Liest: die Kapitel, die ein Export hätte, und Einbettungen ohne Ziel |
+| `epub-exporter:export` | genau eines von `path=`, `file=`, `folder=`; `dry-run` | Schreibt das EPUB an das **Ausgabeziel** der Einstellungen |
+| `epub-exporter:insert-frontmatter` | genau eines von `path=`, `file=`; `dry-run` | Ergänzt die fehlenden Buch-Felder einer Notiz; vorhandene Felder bleiben |
+
+`path=` ist der genaue Pfad ab der Vault-Wurzel, `file=` wird wie ein Wikilink aufgelöst. `dry-run` schreibt nichts und nennt die Datei, die der echte Aufruf schriebe.
+
+```text
+$ obsidian epub-exporter:chapters path=shelf/Garden.md
+shelf/Garden.md would export as "Garden Book" with 2 chapters.
+1. Roses (shelf/Roses.md)
+2. Tools (shelf/Tools.md)
+missing: Missing Chapter
+```
+
+Probelauf und Export (Antworten auf die tragenden Felder gekürzt):
+
+```text
+$ obsidian epub-exporter:export path=shelf/Garden.md dry-run format=json
+{"ok":true,"effect":"none","dry_run":true,"planned":{"effect":"created","paths":["shelf/Garden Book.epub"]}, …}
+
+$ obsidian epub-exporter:export path=shelf/Garden.md format=json
+{"ok":true,"effect":"created","paths":["shelf/Garden Book.epub"],"data":{"chapter_count":2,"missing":["Missing Chapter"], …}}
+```
+
+Ein zweiter Export an dieselbe Stelle antwortet `"effect":"changed"`: Die Datei wurde ersetzt, ohne Rückfrage, wie in der App. `insert-frontmatter` antwortet beim ersten Mal `changed` und `unchanged`, wenn nichts fehlt:
+
+```text
+$ obsidian epub-exporter:insert-frontmatter path=Draft.md format=json
+{"ok":true,"effect":"changed","paths":["Draft.md"],"data":{"note":"Draft.md"}, …}
+```
+
+Ein Export wird abgelehnt, und nichts wird geschrieben, wenn er von der Kommandozeile aus nicht geht:
+
+```text
+$ obsidian epub-exporter:export path=Loose.md format=json
+{"ok":false,"error":{"code":"refused","message":"the output destination is \"Share / open in another app\", which opens a dialog of the system","hint":"Change \"Output destination\" in the settings of the plugin to a place in the vault."}, …}
+```
+
+Abgelehnt wird er außerdem ohne Kapitel und solange das Obsidian-Fenster verdeckt ist (die Kapitel würden nicht gezeichnet). `insert-frontmatter` lehnt einen Frontmatter-Block ab, den es nicht lesen kann.
+
+- **Neben den Dateien in `paths`** legt ein Export die Ordner an, die auf dem Weg zum Ziel fehlen (eigener Ordner, Anhangordner). Der Export eines Ordners liest die Arbeitskopie, wenn der Schalter an ist und die Kopie existiert; er legt nie eine an.
+- **Anhangordner:** Der Probelauf legt nichts an, auch keinen Ordner. Lässt sich der Pfad im seltenen Fall nicht nennen, ohne dass Obsidian den Ordner anlegt, wird der Probelauf abgelehnt und sagt das.
+- **Große Bücher:** Die Antwort kommt, wenn die Datei geschrieben ist; ein großes Buch kann also länger als eine Minute brauchen. Was die Kommandozeile mit einer Antwort nach mehr als 60 Sekunden tut, ist nicht gemessen.
+
 ## Konfiguration
 
 *Einstellungen* → *Community-Plugins* → **EPUB Exporter**:
