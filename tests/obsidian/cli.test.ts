@@ -27,7 +27,6 @@ vi.mock("../../src/obsidian/deps", async (original) => {
 import { Plugin, TFile, TFolder, makeFakeApp, runCli } from "../vendor/kit/obsidian-mock";
 import EpubExporterPlugin from "../../src/main";
 import { cliState, epubCliActions } from "../../src/obsidian/cli";
-import { createExportPorts } from "../../src/obsidian/export";
 import { coerceSettings } from "../../src/obsidian/settings";
 import { registerCliActions } from "../../src/vendor/kit-obsidian/cli-actions";
 import { validateCliEnvelope, validateCliStatus } from "../../src/vendor/kit/cli-contract";
@@ -118,7 +117,7 @@ function vault(notes: Record<string, Note> = NOTES, extraFiles: string[] = ["she
     let folder = configured === "/" ? "" : configured;
     if (configured === "./") folder = dir;
     else if (configured.startsWith("./")) folder = `${dir === "" ? "" : `${dir}/`}${configured.slice(2)}`;
-    if (folder !== "" && !entries.has(folder)) { writes.push(`attachment folder ${folder}`); folderAt(folder); }
+    if (folder !== "" && !entries.has(folder)) await app.vault.createFolder(folder);
     const at = (n: string) => (folder === "" ? n : `${folder}/${n}`);
     let free = at(name);
     for (let i = 1; entries.has(free) || binary.has(free); i++) free = at(name.replace(/\.epub$/, ` ${i}.epub`));
@@ -286,37 +285,56 @@ describe("cli: export", () => {
     expect(v.writes.filter((w) => !/^(writeBinary|mkdir) /.test(w))).toEqual([]);
   });
 
-  it("the run writes to the attachment path Obsidian gives, also into a folder that is missing", async () => {
+  // The attachment folder: the dry run asks the kit's `peekAttachmentPath`, the run asks Obsidian (here the double above, which
+  // creates a missing folder as the app does). `taken` is a file that already has the name.
+  const attachments: Array<[string, string, Record<string, string>, { folder?: string; taken?: string }, string]> = [
+    ["a fixed folder that is missing", "files", { path: "Loose.md" }, {}, "files/Loose.epub"],
+    ["a fixed folder that is there", "files", { path: "Loose.md" }, { folder: "files" }, "files/Loose.epub"],
+    ["a folder that is there, the name taken", "files", { path: "Loose.md" }, { folder: "files", taken: "files/Loose.epub" }, "files/Loose 1.epub"],
+    ["a folder below the note that is missing", "./media", { path: "shelf/Garden.md" }, {}, "shelf/media/Garden Book.epub"],
+    ["a folder below the note that is there", "./media", { path: "shelf/Garden.md" }, { folder: "shelf/media" }, "shelf/media/Garden Book.epub"],
+    ["the folder of the note", "./", { path: "shelf/Garden.md" }, {}, "shelf/Garden Book.epub"],
+    ["the vault root", "/", { path: "shelf/Garden.md" }, {}, "Garden Book.epub"],
+    ["a relative folder for a folder export, from the root", "./media", { folder: "trail" }, {}, "media/trail.epub"],
+  ];
+
+  it.each(attachments)("attachment folder, %s: the dry run plans the path of the run and creates nothing", async (_name, setting, params, there, expected) => {
     const v = await load({ outputDestination: "attachmentFolder" });
-    v.config.attachmentFolderPath = "./media";
-    const real = await json(v.mock, "export", { path: "shelf/Garden.md" });
-    expect(real).toMatchObject({ effect: "created", paths: ["shelf/media/Garden Book.epub"] });
-    expect(v.writes).toEqual(["attachment folder shelf/media", "writeBinary shelf/media/Garden Book.epub"]);
+    v.config.attachmentFolderPath = setting;
+    if (there.folder) v.folderAt(there.folder);
+    if (there.taken) v.fileAt(there.taken, "old");
+    const dry = await json(v.mock, "export", { ...params, "dry-run": "true" });
+    expect(dry.planned).toEqual({ effect: "created", paths: [expected] });
+    expect(v.app.vault.createFolder).not.toHaveBeenCalled();
+    expect(v.writes).toEqual([]);
+    const real = await json(v.mock, "export", params);
+    expect(real).toMatchObject({ effect: "created", paths: [expected] });
+    expect(v.writes.filter((w) => w.startsWith("writeBinary"))).toEqual([`writeBinary ${expected}`]);
   });
 
-  it("a dry run for the attachment folder is refused while the path cannot be told, and Obsidian is not asked", async () => {
+  it("the run lets Obsidian create a missing attachment folder", async () => {
     const v = await load({ outputDestination: "attachmentFolder" });
     v.config.attachmentFolderPath = "files";
-    const dry = await json(v.mock, "export", { path: "Loose.md", "dry-run": "true" });
-    expect(dry.error.code).toBe("refused");
-    expect(v.askedAttachment).not.toHaveBeenCalled();
-    expect(v.writes).toEqual([]);
+    await json(v.mock, "export", { path: "Loose.md" });
+    expect(v.app.vault.createFolder).toHaveBeenCalledWith("files");
+    expect(v.writes).toEqual(["folder files", "writeBinary files/Loose.epub"]);
   });
 
-  it("a dry run takes the attachment path from the port, asked with the file name and the source, and creates nothing", async () => {
-    const v = vault();
-    v.config.attachmentFolderPath = "files";
-    const peek = vi.fn(async (_app: unknown, name: string) => `files/${name}`);
-    const plugin = new Plugin(v.app, MANIFEST);
-    const settings = coerceSettings({ outputDestination: "attachmentFolder", defaultLanguage: "en" });
-    registerCliActions(plugin as never, epubCliActions(() => settings, (app) => ({ ...createExportPorts(app), peekAttachmentPath: peek })),
-      { state: () => cliState(settings) });
-    const dry = await json(plugin, "export", { path: "shelf/Garden.md", "dry-run": "true" });
-    expect(dry.planned).toEqual({ effect: "created", paths: ["files/Garden Book.epub"] });
-    expect(peek).toHaveBeenCalledWith(v.app, "Garden Book.epub", "shelf/Garden.md");
-    expect(v.askedAttachment).not.toHaveBeenCalled();
-    expect(v.writes).toEqual([]);
-    expect((await json(plugin, "export", { path: "shelf/Garden.md" })).paths).toEqual(["files/Garden Book.epub"]);
+  it("a dry run is refused with the reason when the attachment path cannot be told without creating the folder", async () => {
+    const unreadable = await load({ outputDestination: "attachmentFolder" });
+    unreadable.config.attachmentFolderPath = undefined;
+    // a title Obsidian would rewrite, for a folder that is missing
+    const rewritten = await load({ outputDestination: "attachmentFolder" },
+      { "Odd.md": { body: "x", frontmatter: { epub: false, title: "Part #1" } } });
+    rewritten.config.attachmentFolderPath = "files";
+    for (const [v, path] of [[unreadable, "Loose.md"], [rewritten, "Odd.md"]] as const) {
+      const dry = await json(v.mock, "export", { path, "dry-run": "true" });
+      expect(dry.error.code).toBe("refused");
+      expect(dry.error.message).toContain("cannot be told without Obsidian creating it");
+      expect(v.askedAttachment).not.toHaveBeenCalled();
+      expect(v.app.vault.createFolder).not.toHaveBeenCalled();
+      expect(v.writes).toEqual([]);
+    }
   });
 
   it("says that a file of that name was replaced: effect changed", async () => {

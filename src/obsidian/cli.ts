@@ -4,7 +4,7 @@
 import type { App, TFile } from "obsidian";
 import { cliTargetLabel, type CliAction, type CliCall, type CliTarget } from "../vendor/kit-obsidian/cli-actions";
 import { renderNoteFindingMessage } from "../vendor/kit-obsidian/render-note-strings";
-import { CliActionError, type CliOutcome } from "../vendor/kit/cli-contract";
+import { CliActionError, cliStateText, type CliOutcome } from "../vendor/kit/cli-contract";
 import type { BookSource } from "./book-assembler";
 import { previewBookFrontmatter, insertBookFrontmatter, type InsertFrontmatterResult } from "./book-frontmatter";
 import {
@@ -21,25 +21,19 @@ const DESTINATION_NAMES: Record<OutputDestination, string> = {
   share: "share",
 };
 
-/** A settings value as one line of at most 200 characters, as the status command may show it. */
-function shortText(value: string): string {
-  const chars = Array.from(value.replace(/[\r\n]+/g, " "));
-  return chars.length <= 200 ? chars.join("") : `${chars.slice(0, 199).join("")}…`;
-}
-
 /** What `epub-exporter:status` shows: settings and switches, nothing about image generation. */
 export function cliState(s: EpubExporterSettings): Record<string, unknown> {
   return {
-    output_destination: DESTINATION_NAMES[s.outputDestination] ?? shortText(String(s.outputDestination)),
-    output_folder: shortText(s.customFolder),
-    default_language: shortText(s.defaultLanguage),
+    output_destination: DESTINATION_NAMES[s.outputDestination] ?? cliStateText(String(s.outputDestination)),
+    output_folder: cliStateText(s.customFolder),
+    default_language: cliStateText(s.defaultLanguage),
     open_sidebar_on_startup: s.openSidebarOnStartup,
     folder_number_prefix: s.folderNumberPrefix,
-    folder_page_title: shortText(s.folderPageTitle),
-    work_dir: shortText(s.workDir),
+    folder_page_title: cliStateText(s.folderPageTitle),
+    work_dir: cliStateText(s.workDir),
     use_work_copy: s.useWorkCopy,
-    consolidate_chapter_mode: shortText(s.consolidateChapterMode),
-    consolidate_asset_mode: shortText(s.consolidateAssetMode),
+    consolidate_chapter_mode: cliStateText(s.consolidateChapterMode),
+    consolidate_asset_mode: cliStateText(s.consolidateAssetMode),
   };
 }
 
@@ -126,10 +120,14 @@ async function preparedExport(app: App, settings: EpubExporterSettings, ports: E
 
 async function previewExport(app: App, settings: EpubExporterSettings, ports: ExportPorts, call: CliCall): Promise<CliOutcome> {
   const { pointed, plan } = await preparedExport(app, settings, ports, call);
-  const destination = await previewDestination(app, settings, ports, plan);
+  const destination = await previewDestination(app, settings, plan);
   if (!destination.ok) {
     if (destination.reason === "share") throw SHARE_REFUSAL();
-    throw new CliActionError("refused", "the path in the attachment folder cannot be told without creating that folder", "Run without dry-run, or choose another output destination.");
+    throw new CliActionError(
+      "refused",
+      "the path in the attachment folder cannot be told without Obsidian creating it: the attachment setting cannot be read, or the folder is missing and Obsidian would rewrite the file name",
+      "Run without dry-run, create the attachment folder first, or choose another output destination.",
+    );
   }
   const { path, replaces } = destination;
   const chapters = plan.book.chapters.length;

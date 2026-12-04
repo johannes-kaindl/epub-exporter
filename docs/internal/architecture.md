@@ -23,7 +23,7 @@ Die Arbeitskopie teilt sich: `src/core/work-copy.ts` ist pur (`workCopyPath` mit
 
 ## Export-Kern und Befehle am Obsidian-CLI
 
-`book-assembler.ts` trennt Planen und Zeichnen: `planBook` liest nur (welche Kapitel, welche fehlenden Einbettungen), `assembleBook` zeichnet diesen Plan. `src/obsidian/export.ts` ist der Export mit Ergebnis und ohne Meldung (`planExport`, `previewDestination`, `runExport`, `exportBook`); die Oberfläche (`main.ts`) sagt ihre Meldungen aus dem Ergebnis. `src/obsidian/cli.ts` beschreibt die Aktionen für die Kit-Hilfe `cli-actions` (angemeldet in `onload`) und übersetzt nur Parameter und Antworten; die Antworten sind englisch und laufen nicht über die i18n. Der Probelauf darf `fileManager.getAvailablePathForAttachment` nicht rufen, wenn der Anhangordner fehlen könnte: der Aufruf legt ihn an (gelesen im App-Bundle 1.16.0). Dafür steht in `export.ts` der Port `AttachmentPeek`.
+`book-assembler.ts` trennt Planen und Zeichnen: `planBook` liest nur (welche Kapitel, welche fehlenden Einbettungen), `assembleBook` zeichnet diesen Plan. `src/obsidian/export.ts` ist der Export mit Ergebnis und ohne Meldung (`planExport`, `previewDestination`, `runExport`, `exportBook`); die Oberfläche (`main.ts`) sagt ihre Meldungen aus dem Ergebnis. `src/obsidian/cli.ts` beschreibt die Aktionen für die Kit-Hilfe `cli-actions` (angemeldet in `onload`) und übersetzt nur Parameter und Antworten; die Antworten sind englisch und laufen nicht über die i18n. Der Probelauf ruft für den Anhangordner nie selbst `fileManager.getAvailablePathForAttachment`, denn der Aufruf legt einen fehlenden Ordner an (gelesen im App-Bundle 1.16.0); er geht über `peekAttachmentPath` aus obsidian-kit.
 
 ## Sidebar
 

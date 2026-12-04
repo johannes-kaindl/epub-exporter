@@ -8,28 +8,17 @@ import type { EpubExporterSettings } from "./settings";
 import { buildEpub } from "../core/epub-builder";
 import { parseBookMetadata } from "../core/frontmatter";
 import { resolveOutputPath, sanitizeBase } from "../core/output-path";
+import { peekAttachmentPath } from "../vendor/kit-obsidian/attachment-path";
 import { vaultDirname } from "../vendor/kit/vault-path";
-
-/**
- * The path an attachment named `fileName` of `sourcePath` would get, found without creating anything; `null` when it cannot be
- * told. `fileManager.getAvailablePathForAttachment` CREATES a missing attachment folder (read in the app bundle 1.16.0), so a
- * dry run must not call it blindly.
- */
-export type AttachmentPeek = (app: App, fileName: string, sourcePath: string) => Promise<string | null>;
-
-/** The place for the kit's helper (announced for the next obsidian-kit tag). Until it is vendored, the path cannot be told. */
-export const peekAttachmentPath: AttachmentPeek = async () => null;
 
 export interface ExportPorts {
   deps: AssemblerDeps;
   /** The kit renderer does not draw in a hidden window; the chapters would be empty. */
   windowHidden(): boolean;
-  /** Used by the dry run only ({@link AttachmentPeek}); the real run asks Obsidian. */
-  peekAttachmentPath: AttachmentPeek;
 }
 
 export function createExportPorts(app: App): ExportPorts {
-  return { deps: createAssemblerDeps(app), windowHidden: () => activeDocument.visibilityState === "hidden", peekAttachmentPath };
+  return { deps: createAssemblerDeps(app), windowHidden: () => activeDocument.visibilityState === "hidden" };
 }
 
 export interface ExportPlan {
@@ -94,12 +83,13 @@ export type ExportDestination =
   | { ok: false; reason: "share" | "attachment-folder-unknown" };
 
 /** The path the export of `plan` writes to, found without writing anything. */
-export async function previewDestination(app: App, settings: EpubExporterSettings, ports: ExportPorts, plan: ExportPlan): Promise<ExportDestination> {
+export async function previewDestination(app: App, settings: EpubExporterSettings, plan: ExportPlan): Promise<ExportDestination> {
   const dest = settings.outputDestination;
   if (dest === "share") return { ok: false, reason: "share" };
   let attachmentPath = "";
   if (dest === "attachmentFolder") {
-    const peeked = await ports.peekAttachmentPath(app, attachmentName(plan.title), plan.source.path);
+    // Not `attachmentPathFor`: Obsidian's own call creates a missing attachment folder. Same name and source as the real run.
+    const peeked = await peekAttachmentPath(app, attachmentName(plan.title), plan.source.path);
     if (peeked === null) return { ok: false, reason: "attachment-folder-unknown" };
     attachmentPath = peeked;
   }
