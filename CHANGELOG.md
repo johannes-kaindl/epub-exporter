@@ -11,7 +11,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 ### Changed
 
 - A picture source that points into Obsidian (`app:`, `capacitor:`) is resolved to its vault file by the shared building block; one that belongs to no file is no longer replaced by a vault file of the same name.
-- obsidian-kit 0.119.0 and code-kit 0.101.0.
+- obsidian-kit 0.120.0 and code-kit 0.102.0.
 
 ## [0.10.0] — 2026-12-02
 

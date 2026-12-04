@@ -97,7 +97,7 @@ Das Plugin ergänzt Befehle an Obsidians Kommandozeile (sie muss in Obsidians al
 | `epub-exporter:export` | genau eines von `path=`, `file=`, `folder=`; `dry-run` | Schreibt das EPUB an das **Ausgabeziel** der Einstellungen |
 | `epub-exporter:insert-frontmatter` | genau eines von `path=`, `file=`; `dry-run` | Ergänzt die fehlenden Buch-Felder einer Notiz; vorhandene Felder bleiben |
 
-`path=` ist der genaue Pfad ab der Vault-Wurzel, `file=` wird wie ein Wikilink aufgelöst. `dry-run` schreibt nichts und nennt die Datei, die der echte Aufruf schriebe.
+`path=` ist der genaue Pfad ab der Vault-Wurzel, `file=` wird wie ein Wikilink aufgelöst, `folder=` nennt einen Ordner unterhalb der Wurzel (der ganze Vault ist kein Buch). `dry-run` schreibt nichts und nennt die Datei, die der echte Aufruf schriebe.
 
 ```text
 $ obsidian epub-exporter:chapters path=shelf/Garden.md
@@ -135,7 +135,7 @@ Abgelehnt wird er außerdem ohne Kapitel und solange das Obsidian-Fenster verdec
 
 - **Neben den Dateien in `paths`** legt ein Export die Ordner an, die auf dem Weg zum Ziel fehlen (eigener Ordner, Anhangordner). Der Export eines Ordners liest die Arbeitskopie, wenn der Schalter an ist und die Kopie existiert; er legt nie eine an.
 - **Anhangordner:** Der Probelauf legt nichts an, auch keinen Ordner. Lässt sich der Pfad im seltenen Fall nicht nennen, ohne dass Obsidian den Ordner anlegt, wird der Probelauf abgelehnt und sagt das.
-- **Große Bücher:** Die Antwort kommt, wenn die Datei geschrieben ist; ein großes Buch kann also länger als eine Minute brauchen. Was die Kommandozeile mit einer Antwort nach mehr als 60 Sekunden tut, ist nicht gemessen.
+- **Große Bücher:** Die Antwort kommt, wenn die Datei geschrieben ist; ein großes Buch kann also länger als eine Minute brauchen. Gemessen ist, dass die Kommandozeile bis zu 300 Sekunden auf eine Antwort wartet (bei sichtbarem Obsidian-Fenster); längere Exporte sind nicht gemessen.
 
 ## Konfiguration
 

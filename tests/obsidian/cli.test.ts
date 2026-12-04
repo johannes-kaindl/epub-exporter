@@ -257,7 +257,9 @@ describe("cli: chapters", () => {
   it("answers usage and not-found for what it cannot be pointed at", async () => {
     const { mock } = await load();
     expect((await json(mock, "chapters", { path: "shelf/pic.png" })).error.code).toBe("usage");
-    expect((await json(mock, "chapters", { folder: "/" })).error.code).toBe("usage");
+    expect((await json(mock, "chapters", { folder: "/" })).error).toMatchObject({
+      code: "usage", message: "the root folder is the whole vault, and this action does not take the whole vault",
+    });
     expect((await json(mock, "chapters", { path: "gone.md" })).error.code).toBe("not-found");
     expect((await json(mock, "chapters", { folder: "gone" })).error.code).toBe("not-found");
     expect((await json(mock, "chapters", { color: "red" })).error.code).toBe("usage");
@@ -429,7 +431,9 @@ describe("cli: export", () => {
     expect((await json(v.mock, "export")).error.code).toBe("usage");
     expect((await json(v.mock, "export", { path: "Loose.md", folder: "trail" })).error.code).toBe("usage");
     expect((await json(v.mock, "export", { path: "shelf/pic.png" })).error.code).toBe("usage");
-    expect((await json(v.mock, "export", { folder: "/" })).error.code).toBe("usage");
+    expect((await json(v.mock, "export", { folder: "/" })).error).toMatchObject({
+      code: "usage", message: "the root folder is the whole vault, and this action does not take the whole vault",
+    });
     expect((await json(v.mock, "export", { path: "gone.md" })).error.code).toBe("not-found");
     expect((await json(v.mock, "export", { path: "Loose.md", overwrite: "true" })).error.code).toBe("usage");
     expect(await text(v.mock, "export", { file: "Twin" })).toMatch(/^Error: .*fits 2 files.*\(usage\)/);

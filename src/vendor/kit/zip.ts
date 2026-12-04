@@ -1,4 +1,4 @@
-// vendored from code-kit@0.101.0, src/ts/pure/zip.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.102.0, src/ts/pure/zip.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** ZIP ohne Kompression (Methode „stored“) mit UTF-8-Kennzeichen — obsidian-frei, ohne I/O, ohne Uhr, ohne Zufall.
  *
  *  Herkunft: epub-exporter `src/core/zip-writer.ts:15` (`createZip`); bestellt vom hypertext-exporter (Spec 2026-11-18,

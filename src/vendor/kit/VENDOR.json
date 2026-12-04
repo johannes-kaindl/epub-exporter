@@ -1,11 +1,11 @@
 {
   "source": "code-kit",
-  "version": "0.101.0",
-  "sha": "1eb1dc3",
+  "version": "0.102.0",
+  "sha": "358aa50",
   "vendored": "crc32.ts, filename-template.ts, folder-scope.ts, fold-case.ts, heading-title.ts, i18n.ts, link-resolver.ts, name-order.ts, rel-path.ts, settings.ts, split-list.ts, string-list.ts, run-exclusive.ts, timeout.ts, error-message.ts, fences.ts, html-escape.ts, ensure-dir.ts, is-record.ts, media-registry.ts, sha256.ts, zip.ts, debounce.ts, filename-policy.ts, data-url.ts, cli-contract.ts",
   "note": "Verbatim snapshot aus festen Git-Refs (CORE-META-22: feste Ref, nicht Arbeitsstand); den Stand nennen `version` und `obsidian_kit_version` samt Einzelpins in `vendored`, die Pins stehen in tools/kit-sync.json. Never hand-edit. Re-vendor via tools/sync-kit.sh. kit-obsidian/ hat eine eigene VENDOR.json.",
-  "obsidian_kit_version": "0.119.0",
-  "obsidian_kit_sha": "5460fc1",
+  "obsidian_kit_version": "0.120.0",
+  "obsidian_kit_sha": "fab87da",
   "obsidian_kit_vendored": "frontmatter.ts, frontmatter-patch.ts, vault-path.ts, mermaid-wait.ts, export-freeze.ts, link-target.ts, filename-sanitizer-source.ts",
   "license": "AGPL-3.0-or-later"
 }

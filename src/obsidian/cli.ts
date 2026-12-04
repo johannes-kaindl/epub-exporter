@@ -52,9 +52,8 @@ function markdownFile(file: TFile): TFile {
 
 function pointedAt(app: App, settings: EpubExporterSettings, target: CliTarget): Pointed {
   if (target.kind === "file") return { source: { kind: "note", path: markdownFile(target.file).path }, label: target.file.path, fromWorkCopy: false };
-  if (target.kind !== "folder" || target.folder.isRoot()) {
-    throw new CliActionError("usage", "the whole vault cannot be exported as one book", "Give a folder below the root.");
-  }
+  // Neither action takes the whole vault: the kit refuses `all` and `folder=/` before an action runs; this narrows the type.
+  if (target.kind !== "folder") throw new CliActionError("usage", "this action needs one note or one folder", "Give path=, file= or folder=.");
   const { sourcePath } = resolveFolderSource(app, target.folder.path, settings);
   const fromWorkCopy = sourcePath !== target.folder.path;
   return {
@@ -200,7 +199,7 @@ export function epubCliActions(current: () => EpubExporterSettings, ports: (app:
     {
       name: "export",
       description: "Export a note or a folder as an EPUB to the output destination of the settings; a file of the same name is replaced. "
-        + "The answer comes when the file is written: a large book can take longer than a minute, and what the CLI does with an answer after more than 60 s is not measured.",
+        + "The answer comes when the file is written, which can take longer than a minute for a large book; the CLI was measured to wait up to 300 s (window visible), nothing longer.",
       writes: true,
       dryRun: true,
       scope: ["path", "file", "folder"],

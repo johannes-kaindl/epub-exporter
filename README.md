@@ -99,7 +99,7 @@ The plugin adds commands to Obsidian's command line interface (it has to be swit
 | `epub-exporter:export` | exactly one of `path=`, `file=`, `folder=`; `dry-run` | Writes the EPUB to the **Output destination** of the settings |
 | `epub-exporter:insert-frontmatter` | exactly one of `path=`, `file=`; `dry-run` | Adds the missing book fields to one note; existing fields stay as they are |
 
-`path=` is an exact path from the vault root, `file=` is resolved like a wikilink. `dry-run` writes nothing and names the file the real call would write.
+`path=` is an exact path from the vault root, `file=` is resolved like a wikilink, `folder=` names a folder below the root (the whole vault is not one book). `dry-run` writes nothing and names the file the real call would write.
 
 ```text
 $ obsidian epub-exporter:chapters path=shelf/Garden.md
@@ -137,7 +137,7 @@ It is also refused when there is no chapter and while the Obsidian window is hid
 
 - **Besides the files in `paths`**, an export creates the folders that are missing on the way to its destination (custom folder, attachment folder). A folder export reads the working copy when that switch is on and the copy exists; it never creates one.
 - **Attachment folder:** the dry run creates nothing, not even the folder. In the rare case that the path cannot be told without Obsidian creating it, the dry run is refused and says so.
-- **Large books:** the answer comes when the file is written, so a large book can take longer than a minute. What the command line does with an answer after more than 60 seconds has not been measured.
+- **Large books:** the answer comes when the file is written, so a large book can take longer than a minute. The command line was measured to wait up to 300 seconds for an answer (with the Obsidian window visible); longer exports have not been measured.
 
 ## Configuration
 
