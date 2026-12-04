@@ -199,7 +199,8 @@ export function epubCliActions(current: () => EpubExporterSettings, ports: (app:
     },
     {
       name: "export",
-      description: "Export a note or a folder as an EPUB to the output destination of the settings; a file of the same name is replaced.",
+      description: "Export a note or a folder as an EPUB to the output destination of the settings; a file of the same name is replaced. "
+        + "The answer comes when the file is written: a large book can take longer than a minute, and what the CLI does with an answer after more than 60 s is not measured.",
       writes: true,
       dryRun: true,
       scope: ["path", "file", "folder"],
