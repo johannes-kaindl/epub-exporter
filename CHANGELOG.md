@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [0.12.0] — 2026-12-05
+
 ### Added
 
 - **Themes for the book.** Three new settings: *Theme* (the built-in book look, an installed Obsidian theme, the active Obsidian theme, or one of your own `.css` files), *Themes folder* (a vault folder with your theme files; a folder shared by the Settings Assistant goes first) and *Custom CSS*. A note chooses its own theme with the property `book-theme` or `theme`. The colors and fonts of the theme are written into the book as plain values, light and, where the theme has it, dark (`prefers-color-scheme`); the raw theme CSS never goes into the book. An unknown theme falls back to the built-in look and the export says so; a theme file or a theme that cannot be read never stops an export. Custom CSS that would load anything from outside (`@import`, a foreign `url()`, a name hidden by an escape) is left out of the book as a whole, and the export names the line. The command line reports the theme in the answer of `export` and in `status`.
