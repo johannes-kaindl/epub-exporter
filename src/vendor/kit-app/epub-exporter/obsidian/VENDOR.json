@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
   "version": "0.126.0",
-  "sha": "e1eeeb1",
+  "sha": "b92b281",
   "vendored": "app.ts, book-assembler.ts, book-frontmatter.ts, cli.ts, consolidate.ts, consolidate-modal.ts, cover.ts, cover-modal.ts, deps.ts, export.ts, hub-view.ts, image-api.ts, import.ts, output.ts, settings.ts, settings-tab.ts, sidebar-bridge.ts, sidebar-render.ts, work-copy.ts",
   "license": "AGPL-3.0-or-later"
 }

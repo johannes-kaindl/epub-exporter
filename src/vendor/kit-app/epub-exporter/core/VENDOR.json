@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
   "version": "0.126.0",
-  "sha": "e1eeeb1",
+  "sha": "b92b281",
   "vendored": "code-blocks.ts, consolidate-plan.ts, cover-prompt.ts, dom-to-xhtml.ts, epub-builder.ts, folder-tree.ts, frontmatter.ts, image-api.ts, image-refs.ts, import-plan.ts, model.ts, output-path.ts, sidebar-model.ts, spine-parser.ts, spine-reorder.ts, uuid.ts, work-copy.ts",
   "license": "AGPL-3.0-or-later"
 }

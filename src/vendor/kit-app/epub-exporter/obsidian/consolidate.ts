@@ -1,6 +1,7 @@
 // vendored from obsidian-kit@0.126.0, src/apps/epub-exporter/obsidian/consolidate.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, TFile, TFolder, normalizePath } from "obsidian";
 import { ensureDir } from "../../../kit/ensure-dir";
+import { errorMessage } from "../../../kit/error-message";
 import { vaultDirStore } from "../../../kit-obsidian/vault-folder";
 import { ConsolidatePlan, ChapterMode, ConsolidateInput, AssetMode, ResolvedImageRef } from "../core/consolidate-plan";
 import { extractImageRefs, rewriteImageRefs } from "../core/image-refs";
@@ -38,7 +39,7 @@ export async function executeConsolidatePlan(
   const errors: string[] = [];
   const folder = plan.folderName;
   const run = async (label: string, fn: () => Promise<void>): Promise<void> => {
-    try { await fn(); } catch (e) { errors.push(`${label}: ${e instanceof Error ? e.message : String(e)}`); }
+    try { await fn(); } catch (e) { errors.push(`${label}: ${errorMessage(e)}`); }
   };
 
   await run("create folder", () => port.createFolder(folder));
