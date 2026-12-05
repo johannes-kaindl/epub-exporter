@@ -1,7 +1,8 @@
-// vendored from obsidian-kit@0.128.0, src/apps/epub-exporter/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.131.0, src/apps/epub-exporter/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** EPUB Exporter als App im Kit (Welle 42): Notiz, Buch-Notiz (`![[embeds]]` als Kapitelfolge) oder Ordner als EPUB3, mit Seitenleiste, Befehlen am Obsidian-CLI, Konsolidieren, Ordner-Import und Titelbild über `local-image-generator`.
  *  Das Plugin im Repo trägt nur Manifest, `main.ts` (Klasse `extends Plugin`, ruft `mountEpubExporter`), `styles.css` (`EPUB_EXPORTER_CSS` aus `./styles` und die Kit-Bausteine) und Doku.
- *  Kein Export über das Haupt-Barrel; vendort wird `src/apps/epub-exporter/` nach `src/vendor/kit-app/epub-exporter/`. Aufbau: `core/` (rein, node-testbar) und `obsidian/` (Laufzeit); Unbekanntes degradiert `core/dom-to-xhtml`, statt abzubrechen. */
+ *  Kein Export über das Haupt-Barrel; vendort wird `src/apps/epub-exporter/` nach `src/vendor/kit-app/epub-exporter/`. Aufbau: `core/` (rein, node-testbar) und `obsidian/` (Laufzeit); Unbekanntes degradiert `core/dom-to-xhtml`, statt abzubrechen.
+ *  Das Aussehen des Buchs kommt aus der Theme-Quelle (`obsidian/theme.ts`, `core/book-theme.ts`; Notiz-Schlüssel `book-theme`, Einstellungen Theme, Themen-Ordner, eigenes CSS). */
 import type { Plugin } from "obsidian";
 import { initPluginLanguage } from "../../kit-obsidian/plugin-language";
 import { EpubExporterApp } from "./obsidian/app";

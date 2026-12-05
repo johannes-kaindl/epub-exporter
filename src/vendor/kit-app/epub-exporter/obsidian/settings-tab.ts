@@ -1,12 +1,16 @@
-// vendored from obsidian-kit@0.128.0, src/apps/epub-exporter/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.131.0, src/apps/epub-exporter/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { exportThemeSettingStrings } from "../../../kit-obsidian/theme-export";
 import { App, Plugin, PluginSettingTab, SettingDefinitionItem } from "obsidian";
 import { EpubExporterSettings } from "./settings";
-import { t } from "../../../kit/i18n";
+import { getLang, t } from "../../../kit/i18n";
+import { themeSettingDefinitions } from "../../../kit-obsidian/theme-settings";
+import type { ThemeSourceStore } from "../../../kit-obsidian/theme-source-store";
+import { BOOK_THEME_FRONTMATTER } from "./theme";
 import { readImageApi } from "./image-api";
 import { githubHelpUrls, helpSettingDefinition } from "../../../kit-obsidian/help-setting";
 
 export class EpubSettingTab extends PluginSettingTab {
-  constructor(app: App, private plugin: { settings: EpubExporterSettings; saveSettings: () => Promise<void> }) {
+  constructor(app: App, private plugin: { settings: EpubExporterSettings; saveSettings: () => Promise<void> }, private themes: ThemeSourceStore) {
     super(app, plugin as unknown as Plugin);
   }
 
@@ -54,6 +58,7 @@ export class EpubSettingTab extends PluginSettingTab {
           options: { en: "English", de: "Deutsch" },
         },
       },
+      ...this.themeRows(),
       {
         name: t("settings.openSidebar.name"),
         desc: t("settings.openSidebar.desc"),
@@ -118,6 +123,22 @@ export class EpubSettingTab extends PluginSettingTab {
         },
       },
     ];
+  }
+
+  /** Theme, themes folder and custom CSS of the book: the rows of the kit, the same in every export plugin. */
+  private themeRows(): SettingDefinitionItem[] {
+    const field = (key: "theme" | "themesFolder" | "customCss") => ({
+      value: () => this.plugin.settings[key],
+      onChange: async (value: string) => {
+        this.plugin.settings[key] = key === "customCss" ? value : value.trim();
+        await this.plugin.saveSettings();
+      },
+    });
+    return themeSettingDefinitions({
+      app: this.app, store: this.themes, ownKey: BOOK_THEME_FRONTMATTER,
+      theme: field("theme"), folder: field("themesFolder"), customCss: field("customCss"),
+      strings: exportThemeSettingStrings(getLang() === "de" ? "de" : "en"),
+    });
   }
 
   getControlValue(key: string): unknown {

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.128.0, src/apps/epub-exporter/core/uuid.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.131.0, src/apps/epub-exporter/core/uuid.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Generate an RFC-4122 v4 URN for the EPUB dc:identifier.
 // rng is injectable so tests stay deterministic; the plugin passes Math.random.
 export function generateUrnUuid(rng: () => number = Math.random): string {

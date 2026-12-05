@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.128.0",
-  "sha": "3f19ab3",
-  "vendored": "code-blocks.ts, consolidate-plan.ts, cover-prompt.ts, dom-to-xhtml.ts, epub-builder.ts, folder-tree.ts, frontmatter.ts, image-api.ts, image-refs.ts, import-plan.ts, model.ts, output-path.ts, sidebar-model.ts, spine-parser.ts, spine-reorder.ts, uuid.ts, work-copy.ts",
+  "version": "0.131.0",
+  "sha": "458b00f",
+  "vendored": "code-blocks.ts, consolidate-plan.ts, cover-prompt.ts, dom-to-xhtml.ts, epub-builder.ts, folder-tree.ts, frontmatter.ts, image-api.ts, image-refs.ts, import-plan.ts, model.ts, output-path.ts, sidebar-model.ts, spine-parser.ts, spine-reorder.ts, uuid.ts, work-copy.ts, book-theme.ts",
   "license": "AGPL-3.0-or-later"
 }

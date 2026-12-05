@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.128.0, src/apps/epub-exporter/obsidian/import.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.131.0, src/apps/epub-exporter/obsidian/import.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, TFile, stringifyYaml } from "obsidian";
 import { ImportPlan } from "../core/import-plan";
 import { createNote, type CreateNoteResult } from "../../../kit-obsidian/create-note";

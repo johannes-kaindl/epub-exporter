@@ -1,10 +1,11 @@
-// vendored from obsidian-kit@0.128.0, src/apps/epub-exporter/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.131.0, src/apps/epub-exporter/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`epub-exporter:<name>`), under the contract of the kit (`cli-actions`).
 // Each action translates parameters into the call the surface makes and the result into an answer; the work itself is in
 // `export.ts`, `book-frontmatter.ts` and `sidebar-bridge.ts`. The answers are English and do not go through the plugin's i18n.
 import type { App } from "obsidian";
 import { cliMarkdownFile, cliTargetLabel, cliTargetNote, type CliAction, type CliCall, type CliTarget } from "../../../kit-obsidian/cli-actions";
 import { renderNoteFindingMessage } from "../../../kit-obsidian/render-note-strings";
+import { EXPORT_THEME_STRINGS_EN, exportThemeProblemText } from "../../../kit-obsidian/theme-export";
 import { CliActionError, cliStateText, type CliOutcome } from "../../../kit/cli-contract";
 import type { BookSource } from "./book-assembler";
 import { previewBookFrontmatter, insertBookFrontmatter, type InsertFrontmatterResult } from "./book-frontmatter";
@@ -35,6 +36,9 @@ export function cliState(s: EpubExporterSettings): Record<string, unknown> {
     use_work_copy: s.useWorkCopy,
     consolidate_chapter_mode: cliStateText(s.consolidateChapterMode),
     consolidate_asset_mode: cliStateText(s.consolidateAssetMode),
+    theme: cliStateText(s.theme),
+    themes_folder: cliStateText(s.themesFolder),
+    custom_css: s.customCss.trim() !== "",
   };
 }
 
@@ -145,10 +149,13 @@ async function doExport(app: App, settings: EpubExporterSettings, ports: ExportP
   const findings = result.renderFindings.map((r) => ({
     note: r.notePath, kind: r.finding.kind, message: renderNoteFindingMessage(r.finding, { lang: "en" }),
   }));
+  const themeProblems = result.themeProblems.map((p) => exportThemeProblemText(EXPORT_THEME_STRINGS_EN, p));
   return {
     summary: `Exported ${pointed.label} to ${path} (${plural(result.chapterCount, "chapter")}${result.replaced ? ", replacing the file there" : ""}).`,
     details: [
       ...result.missing.map((m) => `missing: ${m}`),
+      ...(result.theme === null ? [] : [`theme: ${cliStateText(result.theme)}`]),
+      ...themeProblems.map((p) => `theme: ${cliStateText(p)}`),
       ...findings.map((f) => `finding in ${f.note}: ${f.message}`),
       ...Object.entries(result.simplifiedKinds).map(([kind, n]) => `simplified: ${kind} ${n}`),
     ],
@@ -157,6 +164,7 @@ async function doExport(app: App, settings: EpubExporterSettings, ports: ExportP
     data: {
       ...sourceData(pointed), title: plan.title, chapter_count: result.chapterCount, missing: result.missing,
       simplified: { count: result.simplifiedCount, kinds: result.simplifiedKinds }, findings,
+      theme: result.theme === null ? null : cliStateText(result.theme), theme_problems: themeProblems.map(cliStateText),
     },
   };
 }
