@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.120.0, src/obsidian/render-note-strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.126.0, src/obsidian/render-note-strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { RenderNoteFinding } from "./render-note";
 
 // Die Befundtexte von `render-note` (Welle 40, kw40b Teil C; Task „render-note — Befundtexte als Kit-Baustein“). Vorher stand die Zuordnung Befund → Schlüssel und Argumente samt den sieben Sätzen

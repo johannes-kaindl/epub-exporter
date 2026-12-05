@@ -11,7 +11,11 @@ All notable changes to this project are documented here. Format based on [Keep a
 ### Changed
 
 - A picture source that points into Obsidian (`app:`, `capacitor:`) is resolved to its vault file by the shared building block; one that belongs to no file is no longer replaced by a vault file of the same name.
-- obsidian-kit 0.120.0 and code-kit 0.102.0.
+- obsidian-kit 0.126.0 and code-kit 0.105.0. An error answer at the command line always follows the answer contract (a command that only changes plugin state says so, and no change is claimed without a path).
+
+### Known limits
+
+- Not measured at the real command line: an export that takes longer than 60 seconds, a hidden window, a relative attachment-folder setting, a folder export into the attachment folder, an already existing working copy, and render findings of other plugins.
 
 ## [0.10.0] — 2026-12-02
 
