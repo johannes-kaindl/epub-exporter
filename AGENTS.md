@@ -9,11 +9,12 @@ Conventions for AI agents (Claude Code, Codex, …) working on this repository.
 Obsidian-Plugin „EPUB Exporter": exportiert Markdown-Notizen als **EPUB3-Buch**. Die **Buch-Note ist die Single Source of Truth** — ein Letterhead-artiges Frontmatter-Set plus geordnete `![[embeds]]` als Kapitel-Spine, wodurch das Buch in Obsidians Lesemodus **live als fertiges Buch sichtbar** ist. Geschwister: **paperize** (→PDF) und **letterhead** (→Geschäftsbrief) — gleiches Profil, anderes Ausgabeformat.
 
 - **Plugin-ID:** `epub-exporter` (deployed unter `.obsidian/plugins/epub-exporter/`).
-- **TS + esbuild:** `main.js` ist ein Build-Artefakt (`.gitignore`) — von `npm run build` bzw. der Release-Action aus `src/` erzeugt, **nicht** committet. `styles.css` **ist** committet und **Installations-Pflicht** (Obsidian lädt es automatisch aus dem Plugin-Ordner).
+- **TS + esbuild:** `main.js` ist ein Build-Artefakt (`.gitignore`) — von `npm run build` bzw. der Release-Action aus `src/` erzeugt, **nicht** committet. `styles.css` **ist** committet und **Installations-Pflicht** (Obsidian lädt es automatisch aus dem Plugin-Ordner); es wird mit `npm run styles` aus den vendorten CSS-Konstanten erzeugt.
+- **Der Code liegt seit Welle 42 (2026-12-05) in obsidian-kit, nicht hier:** App `src/apps/epub-exporter/` (Kern, Obsidian-Teil, Texte, CSS; Tests in `tests/apps/epub-exporter/`), vendort über `tools/kit-sync.json` nach `src/vendor/kit-app/epub-exporter/`. Hier bleiben `src/main.ts` (ruft `mountEpubExporter`), Manifest, `styles.css`, Doku, Fixture, GUI-Smoke und ein Verdrahtungstest. Eine Änderung am Verhalten braucht Kit-Branch, Kit-Tag und Neu-Vendoring; vendorte Dateien nie von Hand ändern.
 
 ## Architecture principles
 
-- **Drei Schichten:** `src/core/*` (pur, Obsidian-frei, node-testbar) · `src/obsidian/*` (Runtime-Shell) · `src/vendor/kit/*` (vendorte pure Kit-Module). `npm run check:pure` (ein `grep` in `package.json`, kein Script) verweigert `from "obsidian"` und `from 'obsidian'` in `src/core` und `src/vendor/kit`, kennt aber weder `import("obsidian")` noch `require` und schluckt Grep-Fehler; `src/vendor/kit-obsidian/` ist ausgenommen und trägt die Obsidian-gekoppelten Module. Den verbindlichen Stand nennt `src/vendor/kit/VENDOR.json`, nicht eine Aufzählung in der Prosa.
+- **Drei Schichten (in der App):** `core/` (pur, Obsidian-frei) · `obsidian/` (Runtime-Shell) · die vendorten Kit-Module daneben (`src/vendor/kit*`). `npm run check:pure` (ein `grep` in `package.json`, kein Script) verweigert `from "obsidian"` und `from 'obsidian'` in `src/vendor/kit-app/epub-exporter/core` und `src/vendor/kit`, kennt aber weder `import("obsidian")` noch `require` und schluckt Grep-Fehler; `src/vendor/kit-obsidian/` ist ausgenommen und trägt die Obsidian-gekoppelten Module. Den verbindlichen Stand nennen die `VENDOR.json`, nicht eine Aufzählung in der Prosa.
 - **Dep-freie Engine:** EPUB = XHTML+CSS im ZIP; `dom-to-xhtml.ts` degradiert Unbekanntes, statt abzubrechen; ZIP, Bild-Registry und das Einfrieren des gezeichneten Baums kommen vendort aus den Kits.
 - **Buch-Note als SSOT:** Der **Entry-Point** bestimmt den Modus (Buch-Note / Einzelnote / Ordner) — **kein** globaler Modus-Schalter. **Kein Zwei-Wege-Sync** (bewusst out-of-scope).
 - **Sidebar = EIN kontextsensitives Panel**, keine Tab-Maschinerie.
@@ -24,8 +25,9 @@ Obsidian-Plugin „EPUB Exporter": exportiert Markdown-Notizen als **EPUB3-Buch*
 
 ```bash
 npm run typecheck   # tsc --noEmit
-npm test            # vitest run
-npm run check:pure  # verweigert `from 'obsidian'`-Imports in src/core + src/vendor/kit (beide Quote-Stile)
+npm test            # vitest run (nur Verdrahtung; die Fachtests laufen in obsidian-kit)
+npm run styles      # styles.css aus den vendorten CSS-Konstanten erzeugen (nach jedem Vendoring)
+npm run check:pure  # verweigert `from 'obsidian'`-Imports im App-Kern + src/vendor/kit (beide Quote-Stile)
 npm run lint        # check-no-inline-disables.mjs + eslint src (eslint-plugin-obsidianmd)
 npm run build       # esbuild --production → main.js (Build-Artefakt)
 npm run gate        # typecheck + typecheck:test + typecheck:scripts + test + check:pure + lint + build — vor jedem Commit/Release
@@ -46,7 +48,7 @@ Läuft über das **zentrale** Release-Tooling `../tools/release/` — dieses Rep
 
 - Conventional Commits; SemVer-Tags **ohne** v-Präfix; nur berührte Dateien stagen. Remotes: Forgejo `origin`; `github` (Store-Release-Action) bekommt Branch und Tag nur über `release.mjs`.
 - **Store-Gate:** **kein** Inline-`// eslint-disable` in `src/` (erzwungen von `scripts/check-no-inline-disables.mjs`, erster Schritt von `npm run lint`; der Store wertet es als Error). Genuine Ausnahmen **nur** file-scoped in `eslint.overrides.mjs`, mit Begründung.
-- i18n zweisprachig (EN/DE) in `src/i18n/strings.ts` — ein Parity-Test hält die Key-Mengen gleich.
+- i18n zweisprachig (EN/DE) in obsidian-kit `src/apps/epub-exporter/strings.ts` — ein Parity-Test dort hält die Key-Mengen gleich.
 - **Keine absoluten Pfade außerhalb des Repos** in committete Dateien — Platzhalter nutzen (`$VAULT/…`, `~/…`, repo-relativ). Herkunftsnachweise als Repo-Name + `Datei:Zeile` sind erwünscht. Gate: `scripts/check-no-abs-paths.mjs` (Teil von `npm test`). SDD-Artefakte (Specs, Pläne) leben im Coding-Cockpit des Maintainers, nicht hier (CORE-META-12/14).
 - Workspace-weite Standards: `_docs/CONVENTIONS.md` im Maintainer-Workspace (siehe Kopf; maintainer-lokal).
 
@@ -59,7 +61,7 @@ Läuft über das **zentrale** Release-Tooling `../tools/release/` — dieses Rep
 ## Context index
 
 - Bevor du Einstellungen oder den Settings-Tab änderst, oder `eslint.overrides.mjs` anfasst: `.claude/rules/settings-tab.md`.
-- Bevor du die Sidebar (`hub-view.ts`, `sidebar-*.ts`) änderst: `.claude/rules/sidebar.md`.
+- Bevor du die Sidebar (App-Dateien `hub-view.ts`, `sidebar-*.ts`) änderst: `.claude/rules/sidebar.md`.
 - Bevor du Code-Blöcke, `dom-to-xhtml.ts` oder das Rendern der Kapitel anfasst: `.claude/rules/code-blocks.md`.
 - Bevor du den GUI-Smoke, den Naht-Lauf `smoke:e2e` oder `docs/SMOKE.md` änderst: `.claude/rules/gui-smoke.md`; Treiber-Regeln, Instanz und Lock des Dachs in `../.claude/rules/gui-smoke-treiber.md`, `../.claude/rules/obsidian-instanz.md`, `../.claude/rules/cdp-lock.md`.
 - Vor Änderungen an Modul-Layout, Engine oder Kernmodell: `docs/internal/architecture.md`.

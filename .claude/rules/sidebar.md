@@ -1,13 +1,15 @@
 ---
 paths:
-  - "src/obsidian/hub-view.ts"
-  - "src/obsidian/sidebar-render.ts"
-  - "src/obsidian/sidebar-bridge.ts"
-  - "src/core/sidebar-model.ts"
-  - "src/core/spine-reorder.ts"
+  - "src/vendor/kit-app/epub-exporter/obsidian/hub-view.ts"
+  - "src/vendor/kit-app/epub-exporter/obsidian/sidebar-render.ts"
+  - "src/vendor/kit-app/epub-exporter/obsidian/sidebar-bridge.ts"
+  - "src/vendor/kit-app/epub-exporter/core/sidebar-model.ts"
+  - "src/vendor/kit-app/epub-exporter/core/spine-reorder.ts"
 ---
 
 # Sidebar — Gotchas
+
+Der Code liegt in obsidian-kit `src/apps/epub-exporter/` (hier nur vendort); Änderungen dort.
 
 Die Sidebar ist EIN kontextsensitives Panel (bewusst keine Tab-Maschinerie wie die Geschwister-Hubs); die pure Render-Funktion (`sidebar-render.ts`/`sidebar-model.ts`) ist vom `ItemView`-Mount (`hub-view.ts`) getrennt und damit node-testbar.
 

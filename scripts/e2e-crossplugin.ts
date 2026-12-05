@@ -710,7 +710,7 @@ const PRUEFPUNKTE: Pruefpunkt[] = [
     id: "N8",
     was: "Nicht bereit: kein Dialog, eine Meldung, nichts geschrieben",
     pruefe: async (cdp) => {
-      // Readiness wird VOR dem Dialog aufgeloest (main.ts): jemanden erst einen Prompt
+      // Readiness wird VOR dem Dialog aufgeloest (App `obsidian/app.ts`): jemanden erst einen Prompt
       // tippen zu lassen und dann zu sagen, dass nichts rechnen kann, waere die
       // schlechteste Stelle dafuer. Gegen den Stub ist dieser Zweig unerreichbar — er
       // meldet immer `ready`. Hergestellt wird er ueber einen Server-Modus OHNE Endpunkt,

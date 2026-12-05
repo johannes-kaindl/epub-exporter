@@ -59,7 +59,7 @@ Der Punkt, den das Bild belegen sollte — *der Einstiegspunkt bestimmt den Modu
 
 **Nicht im Vertrag, bewusst:** ein Bild des fertigen EPUB in einem Lesegerät. Es wäre das überzeugendste Bild des Plugins und ist **mit diesem Treiber nicht aufnehmbar** — es entsteht außerhalb von Obsidian, und der Treiber fährt ausschließlich gegen Obsidian. Wird es gewünscht, ist es eine Handaufnahme mit eigenem Reproduktionsweg; dann gehört es mit dieser Einschränkung hier eingetragen, statt stillschweigend zu fehlen.
 
-## UI-Strings, verbatim aus `src/i18n/strings.ts`
+## UI-Strings, verbatim aus obsidian-kit `src/apps/epub-exporter/strings.ts`
 
 Damit die Bildinhalte prüfbar sind, ohne den Prüfling zu raten. Englische Fassung, weil `README.md` die kanonische ist. **Ändern sich diese Strings, ändern sich die Bilder** — das ist der Anlass, an dem eine Aufnahme fällig wird.
 
