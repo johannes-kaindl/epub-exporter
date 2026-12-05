@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.128.0"
+      "ref": "0.132.0"
     },
     "code-kit": {
-      "ref": "0.106.1"
+      "ref": "0.112.0"
     }
   },
   "targets": [
@@ -13,6 +13,7 @@
       "source": "code-kit",
       "from": "src/ts/pure",
       "modules": [
+        "text-clip",
         "crc32",
         "filename-template",
         "folder-scope",
@@ -38,7 +39,18 @@
         "debounce",
         "filename-policy",
         "data-url",
-        "cli-contract"
+        "cli-contract",
+        "theme-registry",
+        "theme-css-check",
+        "theme-vars",
+        "theme-roles",
+        "print-profile",
+        "css-color",
+        "css-rules",
+        "regexp-escape",
+        "safe-markdown",
+        "settings_schema",
+        "num"
       ]
     },
     {
@@ -53,7 +65,9 @@
         "export-freeze",
         "link-target",
         "filename-sanitizer-source",
-        "output-target"
+        "output-target",
+        "shared-settings",
+        "folder-hide"
       ],
       "rewrite": [
         [
@@ -102,7 +116,14 @@
         "cli-actions",
         "attachment-path",
         "plugin-language",
-        "vault-folder"
+        "vault-folder",
+        "theme-export",
+        "theme-settings",
+        "theme-source-store",
+        "theme-probe",
+        "theme-scan",
+        "obsidian-themes",
+        "shared-settings"
       ],
       "rewrite": [
         [
@@ -160,7 +181,8 @@
         "spine-parser",
         "spine-reorder",
         "uuid",
-        "work-copy"
+        "work-copy",
+        "book-theme"
       ],
       "rewrite": [
         [
@@ -200,7 +222,8 @@
         "settings-tab",
         "sidebar-bridge",
         "sidebar-render",
-        "work-copy"
+        "work-copy",
+        "theme"
       ],
       "rewrite": [
         [

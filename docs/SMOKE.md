@@ -91,6 +91,19 @@ Alle fünf Punkte arbeiten an einem Wegwerf-Baum unter `_smoke-ordner/` (zwei `R
 
 Die Gegenproben (Mutation am Plugin, Bau, Lauf, Rückbau und Abschlusslauf) sind für O1 bis O5 gefahren worden: ein zweiter Menü-Eintrag, ein erfundener Icon-Name, fehlender Tiefen-Deckel, ohne `rename`-Ereignis in Sidebar und Plugin, der Namens-Weg für Links, Ausgeblendetes bleibt, Kopie ohne Hilfsordner, Überschreiben einer vorhandenen Kopie, Export aus dem Original, verkehrtes `aria-pressed`, verschobene Erwartung an `data-href`: jeder Punkt wurde rot, der Rückbau wieder grün.
 
+### Notiz-Befehle und Theme
+
+| # | Prüfpunkt | Warum er existiert |
+|---|---|---|
+| **N1** | Bei fokussierter eigener Seitenleiste (aktive Ansicht `epub-exporter-hub`) liefert `getActiveFile` die Notiz des Hauptbereichs, und „consolidate-book“ bleibt verfügbar | Ein Befehl, der die aktive Ansicht befragt, verschwindet, sobald die eigene Ansicht den Fokus hat |
+| **TH1** | Eine Theme-Datei im Themen-Ordner, gewählt über die Notiz-Eigenschaft `book-theme`: `book.css` trägt die wörtlichen Werte hell und dunkel, dahinter das eigene CSS | Die Kette Eigenschaft → Datei → Werte läuft nur gegen den echten Adapter und den Metadaten-Cache |
+| **TH2** | Das aktive Obsidian-Theme (Einstellung `obsidian`): die laufende Variante kommt mit berechneten Farben aus dem Fenster ins Buch, die andere wird gemeldet | Die Auswertung am Fenster gibt es in keinem Fake-DOM |
+| **TH3** | Ein installiertes, nicht aktives Theme mit `var()`, `url()` und `@import`: im Buch stehen nur die wörtlichen Werte, nichts Rohes und nichts Nachladendes; ein unbekanntes Theme wird gemeldet | E-Reader können `var()` oft nicht, und ein Buch darf nichts nachladen |
+| **TH5** | Eigenes CSS mit fremdem `url()`: nichts davon steht im Buch, die Meldung nennt die Zeile | Ein Buch wird weitergegeben und darf beim Öffnen nichts nachladen |
+| **TH4** | Einstellungen: Zeilen Theme, Themes folder und Custom CSS, das installierte Theme steht in der Auswahl, die Beschreibung nennt die Notiz-Schlüssel und die Grenze, nichts läuft über den Rand | Die Grenze der Theme-Auswertung steht nur dort, wo gewählt wird |
+
+Mit `EPUB_SMOKE_THEME_BILDER=<ordner>` nimmt der Treiber nach den Prüfpunkten vier Bilder der Theme-Zeilen auf (Desktop und mobil emuliert, je hell und dunkel). `SMOKE_VAULT=<name>` fährt gegen einen eigenen Vault-Ordner.
+
 ### Aufräumen
 
 | # | Prüfpunkt | Warum er existiert |

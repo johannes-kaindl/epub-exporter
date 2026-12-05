@@ -18,6 +18,7 @@ Exportiert Notizen als EPUB3 — eine einzelne Notiz oder ein ganzes Buch aus ei
 - **Seitenleiste** mit Kapitelliste; Umsortieren per Ziehen oder `Alt+↑/↓` schreibt die neue Reihenfolge direkt in den Embed-Spine der Buch-Notiz zurück.
 - **Ordner als Buch importieren** und Buch-Notizen **in einen Ordner konsolidieren** (nummerierte Kapiteldateien + `_assets/`).
 - Metadaten-Felder auf Deutsch oder Englisch (`autor`/`author`, `titelbild`/`cover`, …).
+- **Themes für das Buch.** Das eingebaute Buch-Aussehen, ein Obsidian-Theme oder eine eigene CSS-Datei; Farben und Schriften gehen als feste Werte ins Buch, hell und dunkel.
 - Bilder, interne Links und Code-Blöcke wandern mit ins Buch; nicht darstellbare Elemente werden vereinfacht statt verschluckt und am Ende gemeldet.
 - **Titelbild erzeugen** aus der Buch-Notiz, wenn das Plugin [Local Image Generator](https://github.com/johannes-kaindl/local-image-generator) installiert ist.
 - Erzeugt das EPUB **ohne externe Bibliothek** — läuft deshalb auch auf Mobile.
@@ -59,6 +60,8 @@ cover: assets/cover.png
 Die Zeile `epub: true` (oder `book: true`) macht die Notiz zur Buch-Notiz; ohne sie wird die Notiz als einzelne Notiz exportiert und ihre Embeds werden nicht aufgelöst. Weil die Kapitel echte Embeds sind, ist das fertige Buch in der Leseansicht direkt sichtbar — es gibt keine separate Projektdatei, die mit der Notiz aus dem Tritt geraten könnte.
 
 Erkannt werden `title`, `author`, `language`, `identifier`/`isbn`, `description`, `publisher`, `date`, `series` + `series_index`, `subject`/`tags`, `rights` und `cover` — jeweils **auch unter dem deutschen Namen** (`titel`, `autor`, `sprache`, `verlag`, `datum`, `reihe` + `reihe_nr`, `schlagworte`, `rechte`, `titelbild`). Fehlt `title`, dient der Dateiname als Titel; fehlt `identifier`, wird eine UUID erzeugt. Der Befehl **„Buch-Frontmatter in Notiz einfügen"** legt das Gerüst an.
+
+Eine Notiz (auch eine Buch-Notiz) wählt das Aussehen ihres Buchs mit der Eigenschaft `book-theme`, sonst `theme`; bei einem Ordner-Buch gilt die Einstellung. Der Wert ist `book` (eingebaut), der Dateiname eines Themes im Themen-Ordner ohne `.css`, `obsidian` (das aktive Theme) oder `obsidian:<Theme-Name>`.
 
 ### Wege in den Export
 
@@ -146,6 +149,9 @@ Abgelehnt wird er außerdem ohne Kapitel und solange das Obsidian-Fenster verdec
 | Ausgabeziel | Neben der Notiz | Oder: Anhang-Ordner, eigener Ordner, oder „Teilen / in anderer App öffnen" (Mobile). „Teilen" schreibt die Datei in einen versteckten Ordner `.epub-export` im Vault und ersetzt dort deine früheren Exporte; alles andere in diesem Ordner wird nur nach Rückfrage gelöscht |
 | Eigener Ordner | *(leer)* | Erscheint, wenn das Ausgabeziel „Eigener Ordner" ist; schlägt Vault-Ordner beim Tippen vor |
 | Standard-Buchsprache | `en` | Wird verwendet, wenn eine Buch-Notiz kein Sprachfeld hat |
+| Theme | Buch (eingebaut) | Aussehen des Buchs: eingebaut, eine Datei aus dem Themen-Ordner, das aktive oder ein installiertes Obsidian-Theme. Eine Notiz kann es überschreiben (`book-theme`, `theme`) |
+| Themen-Ordner | *(leer)* | Vault-Ordner mit eigenen Theme-Dateien (`.css`, Obsidians Variablen unter `.theme-light` / `.theme-dark`). Teilt der Settings Assistant einen Themen-Ordner, gilt dieser |
+| Eigenes CSS | *(leer)* | Kommt ans Ende des Stilblatts des Buchs; fehlt als Ganzes (mit Hinweis), wenn es etwas von außen laden würde |
 | Seitenleiste beim Start öffnen | aus | Blendet das EPUB-Exporter-Panel beim Start von Obsidian ein |
 | Konsolidieren: Kapiteldateien | Kopieren | Kopieren (Originale bleiben) oder Verschieben |
 | Konsolidieren: Bilder | Vollständig | Cover + alle Kapitelbilder, nur Cover, oder keine |
@@ -153,6 +159,8 @@ Abgelehnt wird er außerdem ohne Kapitel und solange das Obsidian-Fenster verdec
 | Arbeitsverzeichnis | *(leer)* | Ordner als Buch: Vault-Ordner, in dem die Arbeitskopien liegen; leer heißt keine Arbeitskopie |
 | Einleitungsseiten | *(leer)* | Ordner als Buch: Namen der Seite, die ein Kapitel eröffnet, durch Kommas getrennt, mit `{{folder_name}}` für den Namen des Ordners |
 | Seitentitel im Ordner-Buch | Erste Überschrift | Oder der Dateiname; `chapter_title` in einer Notiz gilt immer |
+
+Wie viel eines Themes im Buch ankommt: Vollständig gelesen wird nur das aktive Obsidian-Theme, in seinem laufenden hellen oder dunklen Modus. Andere Themes und Theme-Dateien liefern nur die Werte, die wörtlich darin stehen; Grund- und Textfarbe gelten nur als Paar, alles Fehlende behält das eingebaute Aussehen.
 
 Die beiden Konsolidieren-Einstellungen sind nur der **Vorschlag** im Dialog — dort lässt sich je Vorgang abweichen.
 

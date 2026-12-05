@@ -11,6 +11,7 @@ const SOURCES = [
   ["src/vendor/kit-obsidian/status-indicator.ts", "STATUS_INDICATOR_CSS"],
   ["src/vendor/kit-obsidian/render-note.ts", "RENDER_NOTE_CSS"],
   ["src/vendor/kit-obsidian/setting-body-host.ts", "SETTING_BODY_HOST_CSS"],
+  ["src/vendor/kit-obsidian/theme-settings.ts", "THEME_SETTINGS_CSS"],
 ];
 
 export function buildStyles() {

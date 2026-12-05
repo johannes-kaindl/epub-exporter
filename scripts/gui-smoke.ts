@@ -83,19 +83,20 @@ import {
 } from "../../tools/obsidian-cdp/cdp.js";
 import { createBilanz, parseArgs, runDriver, Vorbedingung } from "../../tools/obsidian-cdp/bilanz.js";
 import { messeErreichbarkeit } from "../../tools/obsidian-cdp/pflichtpunkte.js";
+import { mobilAus, mobilEin } from "../../tools/obsidian-cdp/chat-layout.js";
 import { capture } from "../../tools/obsidian-cdp/shot.js";
 import { buildVault, stagingVaultDir } from "../../tools/obsidian-cdp/vault.js";
 
 const REPO_NAME = "epub-exporter";
 const PLUGIN_ID = "epub-exporter";
-/** Vault-Name = Repo-Name. Der Filter in `attachTo` haengt daran. */
-const VAULT_NAME = REPO_NAME;
+/** Vault-Name = Repo-Name, `SMOKE_VAULT` ueberschreibt ihn (parallele Laeufe, eigener Ordner). Der Filter in `attachTo` haengt daran. */
+const VAULT_NAME = env.SMOKE_VAULT || REPO_NAME;
 /** Pflicht: `--port` oder `CDP_PORT`; gesetzt in `main()`. Kein Default 9222 (reguläre Instanz). */
 let PORT = 0;
 
 /** Soll-Liste (Nenner der Bilanz). C0 und C1 rahmen die Pruefpunkte (Rest-Stub / Aufraeumprotokoll). */
 const PUNKTE = [
-  "C0", "S1", "S2", "S3", "S6", "S4", "S5", "X1", "R1", "R2", "R3", "E1", "E2", "E3", "T1", "T2", "T3", "F1", "O1", "O2", "O3", "O4", "O5", "A1", "C1",
+  "C0", "S1", "S2", "S3", "S6", "S4", "S5", "X1", "R1", "R2", "R3", "E1", "E2", "E3", "T1", "T2", "T3", "F1", "O1", "O2", "O3", "O4", "O5", "A1", "N1", "TH1", "TH2", "TH3", "TH5", "TH4", "C1",
 ] as const;
 type PunktId = (typeof PUNKTE)[number];
 
@@ -283,7 +284,7 @@ async function warteAufDatei(cdp: Cdp, pfad: string, frist = 20_000): Promise<st
     `Datei ${pfad} entstand nicht`,
     frist,
   );
-  return join(stagingVaultDir(REPO_NAME), pfad);
+  return join(stagingVaultDir(VAULT_NAME), pfad);
 }
 
 /** Eine Datei lesen, sobald ihre Größe zweimal gleich ist (sie erscheint im Vault-Index, bevor der Schreibvorgang fertig ist). */
@@ -614,6 +615,221 @@ async function stelleOrdnerZustandWiederHer(cdp: Cdp): Promise<void> {
 // ---------------------------------------------------------------------------
 // Die Pruefpunkte — der Vertrag aus docs/SMOKE.md, ausfuehrbar
 // ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// Theme-Quelle (Runde C)
+// ---------------------------------------------------------------------------
+
+const TH_ORDNER = "_smoke-themes";
+const TH_NOTIZ = `${SMOKE_DIR}/Theme.md`;
+const TH_EPUB = `${SMOKE_DIR}/Theme.epub`;
+const TH_THEME = "Smoke Theme";
+const TH_DATEI = ".theme-light { --background-primary: #fdf6e3; --text-normal: #222222; --text-accent: #a04000; } .theme-dark { --background-primary: #101010; --text-normal: #eeeeee; } body { --font-text-theme: Palatino; }";
+/** Ein Theme mit `var()` und Netzabruf: beides darf nicht ins Buch. */
+const TH_INSTALLIERT = ".theme-light { --background-primary: #e0f0e0; --text-normal: #102010; --text-accent: var(--smoke-x); --code-background: url(https://smoke.invalid/a.png); } @import url(https://smoke.invalid/b.css); .smoke-roh { color: #abcdef; }";
+
+let thVorher: Record<string, unknown> | null = null;
+
+async function thEinstellungen(cdp: Cdp, patch: Record<string, unknown>): Promise<void> {
+  const vorher = await cdp.evaluate<Record<string, unknown>>(`
+    const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
+    const v = { theme: p.settings.theme, themesFolder: p.settings.themesFolder, customCss: p.settings.customCss };
+    Object.assign(p.settings, ${JSON.stringify(patch)});
+    await p.saveSettings();
+    return v;
+  `);
+  thVorher ??= vorher;
+}
+
+async function thRaeume(cdp: Cdp): Promise<void> {
+  if (thVorher !== null) {
+    await thEinstellungen(cdp, thVorher);
+    thVorher = null;
+  }
+  await inDenPapierkorb(cdp, [TH_EPUB, TH_NOTIZ, TH_ORDNER]);
+  await cdp.evaluate(`
+    const dir = app.vault.configDir + "/themes/" + ${JSON.stringify(TH_THEME)};
+    if (await app.vault.adapter.exists(dir)) await app.vault.adapter.rmdir(dir, true);
+    return true;
+  `);
+}
+
+async function thInstalliere(cdp: Cdp): Promise<void> {
+  await cdp.evaluate(`
+    const dir = app.vault.configDir + "/themes/" + ${JSON.stringify(TH_THEME)};
+    if (!(await app.vault.adapter.exists(app.vault.configDir + "/themes"))) await app.vault.adapter.mkdir(app.vault.configDir + "/themes");
+    if (!(await app.vault.adapter.exists(dir))) await app.vault.adapter.mkdir(dir);
+    await app.vault.adapter.write(dir + "/manifest.json", JSON.stringify({ name: ${JSON.stringify(TH_THEME)}, version: "1.0.0", minAppVersion: "1.0.0", author: "smoke" }));
+    await app.vault.adapter.write(dir + "/theme.css", ${JSON.stringify(TH_INSTALLIERT)});
+    return true;
+  `);
+}
+
+/** Die Notiz exportieren (neben die Notiz) und `book.css` des entstandenen Buchs lesen. */
+async function thExport(cdp: Cdp, frontmatter: string): Promise<string> {
+  await inDenPapierkorb(cdp, [TH_EPUB]);
+  await schreibeDatei(cdp, TH_NOTIZ, `---\n${frontmatter}---\n# Theme\n\nText mit [Verweis](https://example.invalid) und \`code\`.\n`);
+  await cdp.evaluate(`await new Promise((r) => setTimeout(r, 500)); return true;`);
+  await leereNotices(cdp);
+  const ok = await openExisting(cdp, TH_NOTIZ, "source");
+  if (!ok) throw new Error(`Notiz ${TH_NOTIZ} liess sich nicht oeffnen`);
+  await cdp.evaluate(`app.commands.executeCommandById("epub-exporter:export-epub"); return true;`);
+  const fsPfad = await warteAufDatei(cdp, TH_EPUB);
+  const buch = entpacke(await liesStabil(fsPfad));
+  const css = buch.get("OEBPS/styles/book.css");
+  if (css === undefined) throw new Error("book.css fehlt im Buch");
+  return css;
+}
+
+const noticeTexte = (cdp: Cdp): Promise<string[]> => cdp.evaluate<string[]>(`await new Promise((r) => setTimeout(r, 400)); return [...document.querySelectorAll(".notice")].map((n) => n.textContent.trim());`);
+
+async function pruefeThemeDatei(cdp: Cdp): Promise<string | null> {
+  await schreibeDatei(cdp, `${TH_ORDNER}/sepia.css`, TH_DATEI);
+  await thEinstellungen(cdp, { theme: "", themesFolder: TH_ORDNER, customCss: "h2 { letter-spacing: 1px; }" });
+  const css = await thExport(cdp, "book-theme: sepia\n");
+  const fehlt = ["color: #222222; background-color: #fdf6e3", "@media (prefers-color-scheme: dark)", "color: #eeeeee; background-color: #101010", "font-family: Palatino, serif", "a { color: #a04000; }", "h2 { letter-spacing: 1px; }"].filter((t) => !css.includes(t));
+  if (fehlt.length > 0) return `in book.css fehlt: ${fehlt.join(" | ")} — ${css.slice(-700)}`;
+  return css.includes("var(") ? `var() im Buch: ${css}` : null;
+}
+
+/** Eigenes CSS, das etwas von aussen laden wuerde, fehlt als Ganzes im Buch und wird gemeldet. */
+async function pruefeEigenesCssNachladend(cdp: Cdp): Promise<string | null> {
+  await thEinstellungen(cdp, { theme: "", themesFolder: "", customCss: "h2 { letter-spacing: 3px; }\n@font-face { font-family: x; src: url(https://smoke.invalid/f.woff); }" });
+  const css = await thExport(cdp, "title: Theme\n");
+  if (css.includes("smoke.invalid") || css.includes("letter-spacing: 3px")) return `das eigene CSS steht im Buch: ${css.slice(-500)}`;
+  const texte = await noticeTexte(cdp);
+  return texte.some((t) => t.includes("custom CSS was left out") && t.includes("Line 2")) ? null : `nicht gemeldet: ${JSON.stringify(texte)}`;
+}
+
+async function pruefeThemeAktiv(cdp: Cdp): Promise<string | null> {
+  await thEinstellungen(cdp, { theme: "obsidian", themesFolder: "", customCss: "" });
+  const css = await thExport(cdp, "title: Theme\n");
+  const fenster = await cdp.evaluate<{ grund: string; text: string; dunkel: boolean }>(`
+    const el = document.body.createDiv();
+    el.style.backgroundColor = "var(--background-primary)"; el.style.color = "var(--text-normal)";
+    const cs = getComputedStyle(el); const out = { grund: cs.backgroundColor, text: cs.color, dunkel: document.body.classList.contains("theme-dark") };
+    el.remove(); return out;
+  `);
+  const hell = css.split("@media")[0] ?? "";
+  const block = fenster.dunkel ? css.slice(css.indexOf("@media")) : hell;
+  const soll = `color: ${fenster.text}; background-color: ${fenster.grund}`;
+  if (!block.includes(soll)) return `die laufende Variante (${fenster.dunkel ? "dunkel" : "hell"}) traegt nicht „${soll}“ — ${css.slice(-900)}`;
+  const texte = await noticeTexte(cdp);
+  return texte.some((t) => t.includes("gave no usable background and text colors")) ? null : `die andere Variante wurde nicht gemeldet: ${JSON.stringify(texte)}`;
+}
+
+async function pruefeThemeInstalliert(cdp: Cdp): Promise<string | null> {
+  await thInstalliere(cdp);
+  await thEinstellungen(cdp, { theme: `obsidian:${TH_THEME}`, themesFolder: "", customCss: "" });
+  const css = await thExport(cdp, "title: Theme\n");
+  if (!css.includes("color: #102010; background-color: #e0f0e0")) return `die woertlichen Werte fehlen — ${css.slice(-700)}`;
+  const fremd = ["smoke.invalid", "smoke-roh", "#abcdef", "var(", "@import"].filter((t) => css.includes(t));
+  if (fremd.length > 0) return `rohes oder nachladendes Theme-CSS im Buch: ${fremd.join(", ")} — ${css.slice(-700)}`;
+  await thEinstellungen(cdp, { theme: "gibt-es-nicht" });
+  const ohne = await thExport(cdp, "title: Theme\n");
+  if (ohne.includes("background-color")) return `unbekanntes Theme malt trotzdem: ${ohne.slice(-400)}`;
+  const texte = await noticeTexte(cdp);
+  return texte.some((t) => t.includes("“gibt-es-nicht” is not available")) ? null : `unbekanntes Theme nicht gemeldet: ${JSON.stringify(texte)}`;
+}
+
+/** Der offene Einstellungs-Tab, gleich in welchem Fenster er liegt (ab 1.15 auch ein eigenes). */
+const TH_TAB = `app.setting.activeTab?.containerEl`;
+
+async function thOeffneTab(cdp: Cdp): Promise<void> {
+  await cdp.evaluate(`app.setting.open(); app.setting.openTabById(${JSON.stringify(PLUGIN_ID)}); return true;`);
+  await requireUntil(cdp, `[...(${TH_TAB}?.querySelectorAll(".setting-item-name") ?? [])].some((n) => n.textContent === "Theme")`, "Zeile Theme erschien nicht");
+  await requireUntil(cdp, `[...${TH_TAB}.querySelectorAll(".okit-theme-setting select option")].some((o) => o.value === ${JSON.stringify(`obsidian:${TH_THEME}`)})`, "installiertes Theme fehlt in der Auswahl");
+  await cdp.evaluate(`${TH_TAB}.querySelector(".okit-theme-setting").scrollIntoView({ block: "start" }); await new Promise((r) => setTimeout(r, 400)); return true;`);
+}
+
+/** Bild des Fensters, in dem die Einstellungen liegen. */
+async function thBild(cdp: Cdp, pfad: string): Promise<void> {
+  const imHauptfenster = await cdp.evaluate<boolean>(`return ${TH_TAB}.ownerDocument === document;`);
+  if (imHauptfenster) {
+    writeFileSync(pfad, await capture(cdp));
+    return;
+  }
+  const fenster = await attachTo("settings", PORT, VAULT_NAME);
+  if (!fenster) throw new Error("Einstellungs-Fenster nicht gefunden");
+  try { writeFileSync(pfad, await capture(fenster)); } finally { fenster.close(); }
+}
+
+async function pruefeThemeEinstellungen(cdp: Cdp): Promise<string | null> {
+  await thInstalliere(cdp);
+  await thEinstellungen(cdp, { theme: "", themesFolder: "", customCss: "" });
+  await thOeffneTab(cdp);
+  const bild = await cdp.evaluate<{ namen: string[]; beschreibung: string; rand: number }>(`
+    const tab = ${TH_TAB};
+    const namen = [...tab.querySelectorAll(".setting-item-name")].map((n) => n.textContent);
+    const zeile = tab.querySelector(".okit-theme-setting");
+    const ueber = [...tab.querySelectorAll(".okit-theme-setting, .okit-theme-css-setting")].map((e) => e.scrollWidth - e.clientWidth);
+    return { namen, beschreibung: zeile.querySelector(".setting-item-description").textContent, rand: Math.max(0, ...ueber) };
+  `);
+  const fehlt = ["Theme", "Themes folder", "Custom CSS"].filter((n) => !bild.namen.includes(n));
+  if (fehlt.length > 0) return `Zeilen fehlen: ${fehlt.join(", ")}`;
+  if (!bild.beschreibung.includes("book-theme / theme") || !bild.beschreibung.includes("written literally")) return `Beschreibung: ${bild.beschreibung}`;
+  return bild.rand > 1 ? `Theme-Zeile laeuft ${bild.rand}px ueber den Rand` : null;
+}
+
+/** Bilder der Theme-Zeilen, Desktop und mobil emuliert, je hell und dunkel (`EPUB_SMOKE_THEME_BILDER`). Die Emulation laedt Obsidian neu, deshalb erst nach dem
+ *  Aufraeumen der Pruefpunkte; schliesst die Verbindung selbst. */
+async function thBildrunde(cdp: Cdp, ordner: string): Promise<void> {
+  mkdirSync(ordner, { recursive: true });
+  const anhaengen = async (): Promise<Cdp> => {
+    const neu = await attachTo("workspace", PORT, VAULT_NAME);
+    if (!neu) throw new Error("kein Fenster nach dem Neuladen");
+    await requireVisible(neu);
+    await bereiteInstanzVor(neu, { pluginIds: [PLUGIN_ID], nurVault: VAULT_NAME, sprache: "en" });
+    await requireUntil(neu, `app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]`, "Plugin nach dem Neuladen nicht aktiv");
+    return neu;
+  };
+  const paar = async (c: Cdp, art: string): Promise<void> => {
+    for (const [name, schema] of [["hell", "moonstone"], ["dunkel", "obsidian"]] as const) {
+      const klasse = schema === "obsidian" ? "theme-dark" : "theme-light";
+      await c.evaluate(`app.setting.close(); app.changeTheme(${JSON.stringify(schema)}); await new Promise((r) => setTimeout(r, 600)); return true;`);
+      await requireUntil(c, `document.body.classList.contains(${JSON.stringify(klasse)})`, `Modus ${name} griff nicht`);
+      await thOeffneTab(c);
+      const imTab = await c.evaluate<boolean>(`return ${TH_TAB}.ownerDocument.body.classList.contains(${JSON.stringify(klasse)});`);
+      if (!imTab) throw new Error(`Einstellungs-Fenster traegt ${klasse} nicht (${art})`);
+      await thBild(c, join(ordner, `einstellungen-${art}-${name}.png`));
+    }
+    await c.evaluate(`app.setting.close(); return true;`);
+  };
+  await thInstalliere(cdp);
+  await thEinstellungen(cdp, { theme: `obsidian:${TH_THEME}`, themesFolder: "", customCss: "" });
+  await paar(cdp, "desktop");
+  let aktuell = await mobilEin(cdp, anhaengen);
+  try {
+    await paar(aktuell, "mobil");
+  } finally {
+    await mobilAus(aktuell);
+    aktuell.close();
+    aktuell = await anhaengen();
+    await thRaeume(aktuell);
+    aktuell.close();
+  }
+  console.log(`Bildrunde: 4 Bilder in ${ordner}`);
+}
+
+/** Notiz-Befehle bei fokussierter eigener Seitenleiste: die aktive Ansicht ist die eigene, die Befehle muessen die Notiz des Hauptbereichs trotzdem finden. */
+async function pruefeBefehleBeiSeitenleiste(cdp: Cdp): Promise<string | null> {
+  await oeffnePanel(cdp);
+  if (!(await openExisting(cdp, BOOK, "source"))) return `Notiz ${BOOK} liess sich nicht oeffnen`;
+  const m = await cdp.evaluate<{ aktiv: string | null; datei: string | null; consolidate: boolean }>(`
+    const leaf = app.workspace.getLeavesOfType("epub-exporter-hub")[0];
+    await app.workspace.revealLeaf(leaf);
+    app.workspace.setActiveLeaf(leaf, { focus: true });
+    await new Promise((r) => setTimeout(r, 400));
+    return {
+      aktiv: app.workspace.activeLeaf?.view?.getViewType() ?? null,
+      datei: app.workspace.getActiveFile()?.path ?? null,
+      consolidate: app.commands.commands["epub-exporter:consolidate-book"].checkCallback(true) === true,
+    };
+  `);
+  if (m.aktiv !== "epub-exporter-hub") return `Vorbedingung: aktive Ansicht ist ${m.aktiv}, nicht die Seitenleiste`;
+  if (m.datei !== BOOK) return `getActiveFile liefert ${m.datei}`;
+  return m.consolidate ? null : "consolidate-book ist bei fokussierter Seitenleiste nicht verfuegbar";
+}
 
 const PRUEFPUNKTE: Pruefpunkt[] = [
   {
@@ -1549,6 +1765,12 @@ const PRUEFPUNKTE: Pruefpunkt[] = [
       return null;
     },
   },
+  { id: "N1", was: "Notiz-Befehle bei fokussierter eigener Seitenleiste: die Notiz wird gefunden, consolidate-book bleibt verfuegbar", pruefe: pruefeBefehleBeiSeitenleiste },
+  { id: "TH1", was: "Theme-Datei per Notiz-Eigenschaft: woertliche Werte hell und dunkel in book.css, eigenes CSS dahinter", pruefe: pruefeThemeDatei },
+  { id: "TH2", was: "Aktives Theme: laufende Variante aus dem Fenster in book.css, die andere gemeldet", pruefe: pruefeThemeAktiv },
+  { id: "TH3", was: "Installiertes Theme nur mit woertlichen Werten, nichts Rohes oder Nachladendes; unbekanntes Theme gemeldet", pruefe: pruefeThemeInstalliert },
+  { id: "TH5", was: "Eigenes CSS mit Nachlader fehlt als Ganzes im Buch und wird mit Zeile gemeldet", pruefe: pruefeEigenesCssNachladend },
+  { id: "TH4", was: "Einstellungen: Theme, Themen-Ordner, eigenes CSS; Beschreibung nennt Schluessel und Grenze, nichts laeuft ueber den Rand", pruefe: pruefeThemeEinstellungen },
 ];
 
 // ---------------------------------------------------------------------------
@@ -1740,7 +1962,7 @@ function zeigeVertrag(): void {
 }
 
 function setup(): void {
-  const vaultDir = stagingVaultDir(REPO_NAME);
+  const vaultDir = stagingVaultDir(VAULT_NAME);
   const log = buildVault({
     repoRoot: REPO_ROOT,
     vaultDir,
@@ -1793,6 +2015,7 @@ async function lauf(nur?: string): Promise<void> {
         O_DIR,
         O_ARBEIT,
       ]);
+      await thRaeume(cdp);
       await stelleOrdnerZustandWiederHer(cdp);
       await stelleAnbieterWiederHer(cdp);
       if (buchVorher !== null) {
@@ -1857,7 +2080,9 @@ async function lauf(nur?: string): Promise<void> {
     // Abbruch (`zustand`) — kein Doppelcode.
     await zustand.schliesse();
     if (istAbgebrochen()) return;
-    cdp.close();
+    const bilder = env.EPUB_SMOKE_THEME_BILDER;
+    if (bilder && (!nur || nur === "TH4")) await thBildrunde(cdp, bilder).catch((e: unknown) => console.log(`Bildrunde abgebrochen: ${(e as Error).message}`));
+    else cdp.close();
   }
 
   if (konsole.length) {

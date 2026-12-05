@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.128.0, src/apps/epub-exporter/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.132.0, src/apps/epub-exporter/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { defineStrings } from "../../kit/i18n";
 
 export const EPUB_EXPORTER_STRINGS_EN: Record<string, string> = {
@@ -34,6 +34,7 @@ export const EPUB_EXPORTER_STRINGS_EN: Record<string, string> = {
   "modal.consolidate.confirm": "Consolidate",
   "modal.consolidate.summary": "Folder “{0}” · {1} chapter(s)",
   "modal.consolidate.title": "Consolidate to folder",
+  "theme.builtin": "Book (built in)",
   "settings.help.name": "Help",
   "settings.help.desc": "Getting started, how-tos and troubleshooting",
   "settings.help.openDocs": "Open documentation",
@@ -164,6 +165,7 @@ export const EPUB_EXPORTER_STRINGS_DE: Record<string, string> = {
   "modal.consolidate.confirm": "Konsolidieren",
   "modal.consolidate.summary": "Ordner „{0}“ · {1} Kapitel",
   "modal.consolidate.title": "In Ordner konsolidieren",
+  "theme.builtin": "Buch (eingebaut)",
   "settings.help.name": "Hilfe",
   "settings.help.desc": "Erste Schritte, Anleitungen und Fehlersuche",
   "settings.help.openDocs": "Dokumentation öffnen",

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.128.0, src/apps/epub-exporter/obsidian/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.132.0, src/apps/epub-exporter/obsidian/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { mergeSettings } from "../../../kit/settings";
 import { ChapterMode, AssetMode } from "../core/consolidate-plan";
 import type { FolderBookOptions } from "../core/folder-tree";
@@ -27,6 +27,12 @@ export interface EpubExporterSettings {
   workDir: string;
   /** Export from the working copy instead of the original folder. */
   useWorkCopy: boolean;
+  /** Theme of the book (key of the theme source); empty = the built-in book look. A note overrides it. */
+  theme: string;
+  /** Vault folder with own theme files (.css); a value shared by the Settings Assistant goes first. */
+  themesFolder: string;
+  /** CSS appended after the theme. */
+  customCss: string;
 }
 
 export const DEFAULT_SETTINGS: EpubExporterSettings = {
@@ -41,6 +47,9 @@ export const DEFAULT_SETTINGS: EpubExporterSettings = {
   folderPageTitle: "heading",
   workDir: "",
   useWorkCopy: false,
+  theme: "",
+  themesFolder: "",
+  customCss: "",
 };
 
 // Merge persisted data (from Plugin.loadData()) onto the defaults without

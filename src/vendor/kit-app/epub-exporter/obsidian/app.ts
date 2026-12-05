@@ -1,10 +1,13 @@
-// vendored from obsidian-kit@0.128.0, src/apps/epub-exporter/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.132.0, src/apps/epub-exporter/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, TFile, TFolder, Menu, WorkspaceLeaf, type App, type Plugin } from "obsidian";
 import { readObsidianLanguage } from "../../../kit-obsidian/plugin-language";
 import { isInFolder } from "../../../kit/folder-scope";
 import type { BookSource, ChapterRenderFinding } from "./book-assembler";
 import { exportBook } from "./export";
 import { renderNoteFindingMessage } from "../../../kit-obsidian/render-note-strings";
+import { EXPORT_THEME_STRINGS_DE, EXPORT_THEME_STRINGS_EN, exportThemeProblemText, type ExportThemeProblem } from "../../../kit-obsidian/theme-export";
+import type { ThemeSourceStore } from "../../../kit-obsidian/theme-source-store";
+import { bookThemeStore } from "./theme";
 import { sanitizeBase } from "../core/output-path";
 import { EpubSettingTab } from "./settings-tab";
 import { installUpdateOnShow } from "../../../kit-obsidian/settings_walker";
@@ -53,7 +56,9 @@ export class EpubExporterApp {
   async load(): Promise<void> {
     await this.loadSettings();
 
-    const settingTab = new EpubSettingTab(this.app, this.plugin as unknown as Plugin & { settings: EpubExporterSettings; saveSettings: () => Promise<void> });
+    // The theme list of the settings tab; it is read when the tab draws and at each export, never at start.
+    const themes: ThemeSourceStore = bookThemeStore(this.app, () => this.settings);
+    const settingTab = new EpubSettingTab(this.app, this.plugin as unknown as Plugin & { settings: EpubExporterSettings; saveSettings: () => Promise<void> }, themes);
     this.plugin.addSettingTab(settingTab);
     // The cover row says whether the image provider is there: that is another plugin's state, so the list is read again whenever the tab shows.
     this.plugin.register(installUpdateOnShow(settingTab));
@@ -242,6 +247,7 @@ export class EpubExporterApp {
       if (result.savedPath !== null) new Notice(t("notice.saved", result.savedPath));
       if (result.missing.length > 0) new Notice(t("notice.brokenEmbed", result.missing.length));
       this.showRenderFindings(result.renderFindings);
+      this.showThemeProblems(result.themeProblems);
       if (result.simplifiedCount > 0) {
         const top = Object.entries(result.simplifiedKinds).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([kind, n]) => `${kind} ${n}`).join(", ");
         console.debug("EPUB Exporter: simplified elements by kind", result.simplifiedKinds);
@@ -251,6 +257,12 @@ export class EpubExporterApp {
       console.error("EPUB Exporter: export failed", e);
       new Notice(t("notice.exportFailed"));
     }
+  }
+
+  /** What the chosen theme could not give, one notice each. */
+  private showThemeProblems(problems: ExportThemeProblem[]): void {
+    const texts = getLang() === "de" ? EXPORT_THEME_STRINGS_DE : EXPORT_THEME_STRINGS_EN;
+    for (const problem of problems) new Notice(exportThemeProblemText(texts, problem));
   }
 
   /** At most three findings as notices, the rest counted; all of them in the console. */

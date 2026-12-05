@@ -16,6 +16,7 @@ Export notes as EPUB3 — a single note, or a whole book assembled from embedded
 - **Sidebar** with the chapter list; reordering by drag or `Alt+↑/↓` writes the new order straight back into the book note's embed spine.
 - **Import a folder as a book** and **consolidate a book note into a folder** (numbered chapter files + `_assets/`).
 - Metadata fields in German or English (`autor`/`author`, `titelbild`/`cover`, …).
+- **Themes for the book.** The built-in book look, an Obsidian theme or your own CSS file; colors and fonts go into the book as plain values, light and dark.
 - Images, internal links and code blocks travel into the book; anything EPUB cannot represent is simplified rather than swallowed, and reported afterwards.
 - **Generate a cover** from the book note when the [Local Image Generator](https://github.com/johannes-kaindl/local-image-generator) plugin is installed.
 - Builds the EPUB **without an external library** — which is why it also runs on mobile.
@@ -57,6 +58,8 @@ cover: assets/cover.png
 The line `epub: true` (or `book: true`) marks the note as a book note; without it the note is exported as a single note and its embeds are not followed. Because the chapters are real embeds, the finished book is visible as such in reading view — there is no separate project file that could drift out of sync with the note.
 
 Recognized fields are `title`, `author`, `language`, `identifier`/`isbn`, `description`, `publisher`, `date`, `series` + `series_index`, `subject`/`tags`, `rights` and `cover` — each **also under its German name** (`titel`, `autor`, `sprache`, `verlag`, `datum`, `reihe` + `reihe_nr`, `schlagworte`, `rechte`, `titelbild`). Without `title` the file name is used; without `identifier` a UUID is generated. The command **"Insert book frontmatter into note"** lays out the scaffold.
+
+A note (or book note) chooses the look of its book with the property `book-theme`, else `theme`; a folder book uses the setting. The value is `book` (built in), the file name of a theme in the themes folder without `.css`, `obsidian` (the active theme) or `obsidian:<Theme name>`.
 
 ### Ways into an export
 
@@ -148,6 +151,9 @@ It is also refused when there is no chapter and while the Obsidian window is hid
 | Output destination | Beside the note | Or: attachment folder, custom folder, or "Share / open in another app" (mobile). "Share" writes the file to a hidden `.epub-export` folder in the vault, replacing your earlier exports there; anything else in that folder is deleted only after you confirm |
 | Custom folder | *(empty)* | Shown when the output destination is "Custom folder"; suggests vault folders as you type |
 | Default book language | `en` | Used when a book note has no language field |
+| Theme | Book (built in) | Look of the book: built in, a file from the themes folder, the active Obsidian theme or an installed one. A note can override it (`book-theme`, `theme`) |
+| Themes folder | *(empty)* | Vault folder with your own theme files (`.css`, Obsidian's variables under `.theme-light` / `.theme-dark`). When the Settings Assistant shares a themes folder, that one applies |
+| Custom CSS | *(empty)* | Added to the end of the book's style sheet; left out as a whole (with a notice) if it would load anything from outside |
 | Open sidebar on startup | off | Reveals the EPUB Exporter panel when Obsidian starts |
 | Consolidate: chapter files | Copy | Copy (keep originals) or move |
 | Consolidate: images | Full | Cover + all chapter images, cover only, or none |
@@ -155,6 +161,8 @@ It is also refused when there is no chapter and while the Obsidian window is hid
 | Working directory | *(empty)* | Folder as book: vault folder that holds the working copies; empty means no working copy |
 | Intro pages | *(empty)* | Folder as book: names of the page that opens a chapter, separated by commas, with `{{folder_name}}` for the folder's name |
 | Page titles in a folder book | First heading | Or the file name; `chapter_title` in a note always wins |
+
+How much of a theme reaches the book: only the active Obsidian theme is read completely, in its current light or dark mode. Other themes and theme files give only the values written literally in them; background and text color apply only as a pair, and everything missing keeps the built-in look.
 
 The two consolidate settings are only the **default** in the dialog — it lets you deviate per run.
 

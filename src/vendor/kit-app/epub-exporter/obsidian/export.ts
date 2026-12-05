@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.128.0, src/apps/epub-exporter/obsidian/export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.132.0, src/apps/epub-exporter/obsidian/export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The export as a function with a result: the surface (main.ts) says its notices from the result, the CLI (cli.ts) builds its
 // answer from it. Nothing here shows a notice. (The share destination hands over through the kit, which asks and reports itself.)
 import { normalizePath, type App } from "obsidian";
@@ -11,6 +11,9 @@ import { parseBookMetadata } from "../core/frontmatter";
 import { resolveOutputPath, sanitizeBase } from "../core/output-path";
 import { peekAttachmentPath } from "../../../kit-obsidian/attachment-path";
 import { vaultDirname } from "../../../kit/vault-path";
+import type { ExportThemeProblem } from "../../../kit-obsidian/theme-export";
+import { themedBookCss } from "../core/book-theme";
+import { BOOK_THEME_KEY, readBookTheme } from "./theme";
 
 export interface ExportPorts {
   deps: AssemblerDeps;
@@ -57,6 +60,9 @@ export type ExportResult =
       simplifiedCount: number;
       simplifiedKinds: Record<string, number>;
       renderFindings: ChapterRenderFinding[];
+      /** The name of a theme other than the built-in book look; `null` without one. And what could not be taken from it. */
+      theme: string | null;
+      themeProblems: ExportThemeProblem[];
     };
 
 /** The folder the book counts as lying in, for "beside the note". */
@@ -110,13 +116,18 @@ export async function runExport(app: App, settings: EpubExporterSettings, ports:
   if (renderFindings.some((r) => r.finding.kind === "window-hidden")) return { ok: false, reason: "window-hidden" };
   // Stamp the real modification time (EPUB3 dcterms:modified) — the engine leaves it to the plugin.
   book.metadata.modified = new Date().toISOString().replace(/\.\d+Z$/, "Z");
+  const theme = await readBookTheme(app, settings, plan.book.frontmatter);
+  book.css = themedBookCss(theme.values, theme.custom);
 
   const bytes = buildEpub(book);
   const title = book.metadata.title;
   const attachmentPath = settings.outputDestination === "attachmentFolder" ? await attachmentPathFor(app, plan.source, title) : "";
   const { savedPath, replaced } = await writeEpub(app, bytes, settings.outputDestination, outputContext(app, settings, plan.source, title, attachmentPath));
 
-  return { ok: true, savedPath, replaced, chapterCount: book.chapters.length, missing, simplifiedCount, simplifiedKinds, renderFindings };
+  return {
+    ok: true, savedPath, replaced, chapterCount: book.chapters.length, missing, simplifiedCount, simplifiedKinds, renderFindings,
+    theme: theme.key === BOOK_THEME_KEY ? null : theme.label, themeProblems: theme.problems,
+  };
 }
 
 /** Plan and run in one: what the surface calls. */

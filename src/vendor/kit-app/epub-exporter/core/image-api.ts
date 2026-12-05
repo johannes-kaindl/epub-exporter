@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.128.0, src/apps/epub-exporter/core/image-api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.132.0, src/apps/epub-exporter/core/image-api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /**
  * Our view of local-image-generator's public API (Provider-API v1).
  *
