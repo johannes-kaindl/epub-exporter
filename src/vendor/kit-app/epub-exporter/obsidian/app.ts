@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/epub-exporter/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.128.0, src/apps/epub-exporter/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, TFile, TFolder, Menu, WorkspaceLeaf, type App, type Plugin } from "obsidian";
 import { readObsidianLanguage } from "../../../kit-obsidian/plugin-language";
 import { isInFolder } from "../../../kit/folder-scope";

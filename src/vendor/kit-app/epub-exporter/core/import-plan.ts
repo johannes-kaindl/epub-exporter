@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/epub-exporter/core/import-plan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.128.0, src/apps/epub-exporter/core/import-plan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { BOOK_FRONTMATTER_TEMPLATE } from "./frontmatter";
 import { sortFolderChapters } from "./spine-parser";
 

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/epub-exporter/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.128.0, src/apps/epub-exporter/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { defineStrings } from "../../kit/i18n";
 
 export const EPUB_EXPORTER_STRINGS_EN: Record<string, string> = {

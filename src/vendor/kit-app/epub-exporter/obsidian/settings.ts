@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/epub-exporter/obsidian/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.128.0, src/apps/epub-exporter/obsidian/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { mergeSettings } from "../../../kit/settings";
 import { ChapterMode, AssetMode } from "../core/consolidate-plan";
 import type { FolderBookOptions } from "../core/folder-tree";

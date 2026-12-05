@@ -1,9 +1,9 @@
-// vendored from obsidian-kit@0.126.0, src/apps/epub-exporter/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.128.0, src/apps/epub-exporter/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`epub-exporter:<name>`), under the contract of the kit (`cli-actions`).
 // Each action translates parameters into the call the surface makes and the result into an answer; the work itself is in
 // `export.ts`, `book-frontmatter.ts` and `sidebar-bridge.ts`. The answers are English and do not go through the plugin's i18n.
-import type { App, TFile } from "obsidian";
-import { cliTargetLabel, type CliAction, type CliCall, type CliTarget } from "../../../kit-obsidian/cli-actions";
+import type { App } from "obsidian";
+import { cliMarkdownFile, cliTargetLabel, cliTargetNote, type CliAction, type CliCall, type CliTarget } from "../../../kit-obsidian/cli-actions";
 import { renderNoteFindingMessage } from "../../../kit-obsidian/render-note-strings";
 import { CliActionError, cliStateText, type CliOutcome } from "../../../kit/cli-contract";
 import type { BookSource } from "./book-assembler";
@@ -46,13 +46,8 @@ interface Pointed {
   fromWorkCopy: boolean;
 }
 
-function markdownFile(file: TFile): TFile {
-  if (file.extension === "md") return file;
-  throw new CliActionError("usage", `${file.path} is not a Markdown note`, "Give a note (.md).");
-}
-
 function pointedAt(app: App, settings: EpubExporterSettings, target: CliTarget): Pointed {
-  if (target.kind === "file") return { source: { kind: "note", path: markdownFile(target.file).path }, label: target.file.path, fromWorkCopy: false };
+  if (target.kind === "file") return { source: { kind: "note", path: cliMarkdownFile(target.file).path }, label: target.file.path, fromWorkCopy: false };
   // Neither action takes the whole vault: the kit refuses `all` and `folder=/` before an action runs; this narrows the type.
   if (target.kind !== "folder") throw new CliActionError("usage", "this action needs one note or one folder", "Give path=, file= or folder=.");
   const { sourcePath } = resolveFolderSource(app, target.folder.path, settings);
@@ -166,11 +161,6 @@ async function doExport(app: App, settings: EpubExporterSettings, ports: ExportP
   };
 }
 
-function targetNote(call: CliCall): TFile {
-  if (call.target?.kind !== "file") throw new CliActionError("usage", "this action needs one note", "Give path= or file=.");
-  return markdownFile(call.target.file);
-}
-
 /** The answer for an insert, planned (`preview`) or done. A block that cannot be read is `refused`: nothing was written. */
 function frontmatterOutcome(path: string, result: InsertFrontmatterResult, preview: boolean): CliOutcome {
   if (!result.ok) {
@@ -215,11 +205,11 @@ export function epubCliActions(current: () => EpubExporterSettings, ports: (app:
       dryRun: true,
       scope: ["path", "file"],
       preview: async (call) => {
-        const file = targetNote(call);
+        const file = cliTargetNote(call);
         return frontmatterOutcome(file.path, await previewBookFrontmatter(call.app, file), true);
       },
       run: async (call) => {
-        const file = targetNote(call);
+        const file = cliTargetNote(call);
         const planned = await previewBookFrontmatter(call.app, file);
         // Nothing to add, or a block that cannot be read: the note is not even opened for writing.
         if (!planned.ok || !planned.changed) return frontmatterOutcome(file.path, planned, false);

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/epub-exporter/core/spine-reorder.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.128.0, src/apps/epub-exporter/core/spine-reorder.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { matchEmbedLine } from "./spine-parser";
 
 export type ReorderResult =
