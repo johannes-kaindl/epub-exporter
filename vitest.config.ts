@@ -9,7 +9,7 @@ export default defineConfig({
   resolve: {
     alias: {
       // Test-only: src/ code that imports "obsidian" resolves to the fake.
-      obsidian: fileURLToPath(new URL("./tests/mocks/obsidian.ts", import.meta.url)),
+      obsidian: fileURLToPath(new URL("./tests/vendor/kit/obsidian-mock.ts", import.meta.url)),
     },
   },
 });

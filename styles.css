@@ -1,3 +1,6 @@
+/* Erzeugt von scripts/build-styles.mjs aus den vendorten CSS-Konstanten — nicht hier ändern, die Quelle liegt in obsidian-kit. Nur Theme-Variablen (UI-STANDARD §3). */
+
+/* ── EPUB_EXPORTER_CSS (src/vendor/kit-app/epub-exporter/styles.ts) ── */
 /* EPUB Exporter — sidebar (Plan 4). Theme-neutral: leans on Obsidian variables. */
 .epub-exporter-sidebar {
   padding: 0.75rem;
@@ -147,9 +150,12 @@
 }
 
 /* Cover-Dialog. Die Statuszeile ist der Status-Indikator des Kits (UI-STANDARD §8): der Zustand steckt in Klasse,
-   Icon UND Farbe — nie in der Farbe allein (WCAG 1.4.1). STATUS_INDICATOR_CSS ist wortgleich kopiert (Kit-Vertrag). */
+   Icon UND Farbe — nie in der Farbe allein (WCAG 1.4.1). Die Regeln dazu kommen aus STATUS_INDICATOR_CSS. */
 .epub-cover-modal .epub-cover-warning { color: var(--text-warning); }
 .epub-cover-modal .epub-cover-prompt { width: 100%; resize: vertical; }
+.epub-cover-status { margin-top: var(--size-4-2); }
+
+/* ── STATUS_INDICATOR_CSS (src/vendor/kit-obsidian/status-indicator.ts) ── */
 .okit-status { display: flex; gap: var(--size-2-2); align-items: center; font-size: var(--font-ui-small); color: var(--text-muted); }
 .okit-status-icon { display: inline-flex; align-items: center; }
 .okit-status-icon svg { width: 14px; height: 14px; }
@@ -159,12 +165,11 @@
 .okit-status.is-checking .okit-status-icon svg { animation: okit-status-spin 1.2s linear infinite; }
 @keyframes okit-status-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .okit-status.is-checking .okit-status-icon svg { animation: none; } }
-.epub-cover-status { margin-top: var(--size-4-2); }
 
-/* Render host of the kit renderer (withRenderedNote): in the viewport, invisible, with a fixed width — never off-screen (Bases draws 0 rows there) and never display: none. RENDER_NOTE_CSS is copied verbatim (kit contract). */
+/* ── RENDER_NOTE_CSS (src/vendor/kit-obsidian/render-note.ts) ── */
 .okit-render-note-host { position: fixed; left: 0; top: 0; width: var(--okit-render-width, 800px); opacity: 0; pointer-events: none; z-index: -1; }
 
-/* Kit: setting-body-host (obsidian-kit 0.117.0, SETTING_BODY_HOST_CSS) */
+/* ── SETTING_BODY_HOST_CSS (src/vendor/kit-obsidian/setting-body-host.ts) ── */
 /* Der Wirt steht in der Kartengruppe wie eine Zeile: seitlicher Abstand und Trennlinie wie bei den Nachbarn. flow-root hält die Abstände der Kinder im Wirt. */
 .setting-group .okit-setting-body:not(.setting-item) { display: flow-root; position: relative; padding-inline: var(--setting-items-padding-x); }
 .setting-group .okit-setting-body:not(.setting-item):not(:first-child)::before {

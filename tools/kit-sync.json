@@ -1,7 +1,7 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.126.0"
+      "ref": "e1eeeb1"
     },
     "code-kit": {
       "ref": "0.105.0"
@@ -52,7 +52,8 @@
         "mermaid-wait",
         "export-freeze",
         "link-target",
-        "filename-sanitizer-source"
+        "filename-sanitizer-source",
+        "output-target"
       ],
       "rewrite": [
         [
@@ -64,6 +65,15 @@
           "./"
         ]
       ]
+    },
+    {
+      "dir": "src/vendor/kit/pdf",
+      "source": "obsidian-kit",
+      "from": "src/pure/pdf",
+      "modules": [
+        "code-blocks"
+      ],
+      "vendorJson": "src/vendor/kit"
     },
     {
       "dir": "src/vendor/kit-obsidian",
@@ -90,7 +100,9 @@
         "main-markdown-view",
         "plugin-api",
         "cli-actions",
-        "attachment-path"
+        "attachment-path",
+        "plugin-language",
+        "vault-folder"
       ],
       "rewrite": [
         [
@@ -104,12 +116,113 @@
       ]
     },
     {
+      "dir": "src/vendor/kit-app/epub-exporter",
+      "source": "obsidian-kit",
+      "from": "src/apps/epub-exporter",
+      "modules": [
+        "index",
+        "strings",
+        "styles"
+      ],
+      "rewrite": [
+        [
+          "../../obsidian/",
+          "../../kit-obsidian/"
+        ],
+        [
+          "../../pure/",
+          "../../kit/"
+        ],
+        [
+          "../../vendor/code-kit/pure/",
+          "../../kit/"
+        ]
+      ]
+    },
+    {
+      "dir": "src/vendor/kit-app/epub-exporter/core",
+      "source": "obsidian-kit",
+      "from": "src/apps/epub-exporter/core",
+      "modules": [
+        "code-blocks",
+        "consolidate-plan",
+        "cover-prompt",
+        "dom-to-xhtml",
+        "epub-builder",
+        "folder-tree",
+        "frontmatter",
+        "image-api",
+        "image-refs",
+        "import-plan",
+        "model",
+        "output-path",
+        "sidebar-model",
+        "spine-parser",
+        "spine-reorder",
+        "uuid",
+        "work-copy"
+      ],
+      "rewrite": [
+        [
+          "../../../obsidian/",
+          "../../../kit-obsidian/"
+        ],
+        [
+          "../../../pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../vendor/code-kit/pure/",
+          "../../../kit/"
+        ]
+      ]
+    },
+    {
+      "dir": "src/vendor/kit-app/epub-exporter/obsidian",
+      "source": "obsidian-kit",
+      "from": "src/apps/epub-exporter/obsidian",
+      "modules": [
+        "app",
+        "book-assembler",
+        "book-frontmatter",
+        "cli",
+        "consolidate",
+        "consolidate-modal",
+        "cover",
+        "cover-modal",
+        "deps",
+        "export",
+        "hub-view",
+        "image-api",
+        "import",
+        "output",
+        "settings",
+        "settings-tab",
+        "sidebar-bridge",
+        "sidebar-render",
+        "work-copy"
+      ],
+      "rewrite": [
+        [
+          "../../../obsidian/",
+          "../../../kit-obsidian/"
+        ],
+        [
+          "../../../pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../vendor/code-kit/pure/",
+          "../../../kit/"
+        ]
+      ]
+    },
+    {
       "dir": "tests/vendor/kit",
       "source": "obsidian-kit",
       "from": "src/testing",
       "modules": [
         "kit-css",
-        "linear-probe",
         "obsidian-mock"
       ]
     }
