@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/epub-exporter/core/cover-prompt.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.132.0, src/apps/epub-exporter/core/cover-prompt.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /**
  * Turns a book's own metadata into a prompt for an image generator.
  *

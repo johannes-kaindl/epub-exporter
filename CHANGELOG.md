@@ -15,7 +15,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ### Changed
 
-- Internal restructuring, no intended change in behaviour: the code of the plugin now lives in obsidian-kit as the app `epub-exporter` and is vendored into this repository. Kit pins move to obsidian-kit 0.128.0 and code-kit 0.106.1.
+- Internal restructuring, no intended change in behaviour: the code of the plugin now lives in obsidian-kit as the app `epub-exporter` and is vendored into this repository. Kit pins move to obsidian-kit 0.132.0 and code-kit 0.112.0.
 
 ## [0.11.0] — 2026-12-05
 

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/epub-exporter/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.132.0, src/apps/epub-exporter/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { exportThemeSettingStrings } from "../../../kit-obsidian/theme-export";
 import { App, Plugin, PluginSettingTab, SettingDefinitionItem } from "obsidian";
 import { EpubExporterSettings } from "./settings";

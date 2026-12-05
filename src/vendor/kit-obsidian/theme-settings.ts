@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/obsidian/theme-settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.132.0, src/obsidian/theme-settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Setting } from "obsidian";
 import type { App, DropdownComponent, SettingDefinitionRender } from "obsidian";
 import { debounced } from "../kit/debounce";
@@ -8,6 +8,7 @@ import type { ThemeValues } from "../kit/theme-roles";
 import { FolderSuggest } from "./folder-suggest";
 import { buildStatus, paintStatus } from "./status-indicator";
 import type { ThemeChoice, ThemeSourceStore, ThemeStoreWarning } from "./theme-source-store";
+import { capText } from "../kit/text-clip";
 
 /** Die Einstellungszeilen „Theme“ eines Export-Plugins (Baustein 7, Runde C, Welle 42): Auswahl, Themen-Ordner, Druckprofil, Eigenes CSS, über den {@link ThemeSourceStore}.
  *  Welche Zeilen erscheinen, bestimmt das Plugin: die Auswahl immer, die anderen nur, wenn es ihre Option mitgibt.
@@ -192,7 +193,7 @@ function storeWarningText(s: ThemeSettingStrings, w: ThemeStoreWarning): string 
 
 export function themeCssFindingText(s: ThemeSettingStrings, f: ThemeCssFinding): string {
   const line = String(f.line);
-  const target = f.target.length > MAX_TARGET ? `${f.target.slice(0, MAX_TARGET)}…` : f.target;
+  const target = capText(f.target, MAX_TARGET);
   if (f.kind === "import") return fill(s.cssImport, { line, target });
   if (f.kind === "obscured") return fill(s.cssObscured, { line });
   if (f.kind === "too-deep") return fill(s.cssTooDeep, { line });

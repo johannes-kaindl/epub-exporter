@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/epub-exporter/core/epub-builder.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.132.0, src/apps/epub-exporter/core/epub-builder.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Book, TocEntry } from "./model";
 import { createZip, type ZipEntry } from "../../../kit/zip";
 import { escapeHtmlAttr } from "../../../kit/html-escape";

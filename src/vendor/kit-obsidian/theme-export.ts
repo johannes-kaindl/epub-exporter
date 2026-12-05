@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/obsidian/theme-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.132.0, src/obsidian/theme-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { errorMessage } from "../kit/error-message";
 import type { ThemeCssFinding } from "../kit/theme-css-check";
 import { mapThemeValues, THEME_ROLE_VARIABLES, type ThemeVariant } from "../kit/theme-roles";
@@ -12,6 +12,8 @@ import type { ThemePickInput, ThemeSourceStore } from "./theme-source-store";
  *  **Farben nur paarweise.** Die Farben einer Variante bleiben nur, wenn sie Grund (`--background-primary`) **und** Text (`--text-normal`) als schreibbaren Wert liefert
  *  (`isSafeThemeValue`); sonst fallen alle Farb-Variablen der Rollen dieser Variante weg. Ein nicht aktives Theme liefert nur wörtliche Deklarationen, oft nur eine der beiden:
  *  allein angewandt ergäbe sie dunklen Text auf dunklem Grund. Schriften bleiben in jedem Fall. Eigene Variablen eines Plugins außerhalb der Rollen werden nicht angefasst.
+ *
+ *  Obsidians Platzhalter-Schrift `??` fällt aus jeder `--font-*`-Liste.
  *
  *  **Eigenes CSS, das etwas laden würde, bleibt als Ganzes weg.** Findet `checkThemeCss` darin irgendetwas (`@import`, ein fremdes `url(`, eine Zeichenketten-URL, einen
  *  verdeckenden Escape, zu tiefe Schachtelung), ist `custom` leer und `custom-css` nennt die Zeilen: eine Exportdatei soll beim Öffnen nichts nachladen, und ein EPUB darf es
@@ -61,6 +63,22 @@ function paired(values: ProbedTheme): { values: ProbedTheme; colorless: ThemeVar
   return { values: out, colorless };
 }
 
+/** Obsidians Platzhalter in `--font-*-theme`: „das Theme setzt keine Schrift“. Als Schriftname hat er in keiner Ausgabe etwas verloren. */
+const PLACEHOLDER_FONT = /^\s*(["']?)\?\?\1\s*$/;
+
+function withoutPlaceholderFonts(values: ProbedTheme): ProbedTheme {
+  const out: ProbedTheme = { ...values };
+  for (const variant of VARIANTS) {
+    const kept = new Map<string, string>();
+    for (const [name, value] of values[variant]) {
+      const list = name.startsWith("--font-") ? value.split(",").filter((entry) => !PLACEHOLDER_FONT.test(entry)).join(",").trim() : value;
+      if (list !== "") kept.set(name, list);
+    }
+    out[variant] = kept;
+  }
+  return out;
+}
+
 export async function readExportTheme(store: ThemeSourceStore, input: ThemePickInput): Promise<ExportTheme> {
   // Ein eben installiertes Theme oder eine neue Datei meldet kein Ereignis; scheitert das Lesen, gilt der letzte Stand.
   try { await store.refresh(); } catch { /* der letzte Stand gilt */ }
@@ -83,7 +101,7 @@ export async function readExportTheme(store: ThemeSourceStore, input: ThemePickI
     problems.push({ kind: "failed", label: choice.label, reason });
     return out;
   }
-  const { values, colorless } = paired(read);
+  const { values, colorless } = paired(withoutPlaceholderFonts(read));
   if (colorless.length > 0) problems.push({ kind: "no-colors", label: choice.label, variants: colorless });
   out.values = values;
   return out;

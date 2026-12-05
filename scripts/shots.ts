@@ -88,8 +88,8 @@ import { buildVault, stagingVaultDir } from "../../tools/obsidian-cdp/vault.js";
 
 const REPO_NAME = "epub-exporter";
 const PLUGIN_ID = "epub-exporter";
-/** Vault-Name = Repo-Name. Der Filter in `attachTo` haengt daran. */
-const VAULT_NAME = REPO_NAME;
+/** Vault-Name = Repo-Name, `SHOTS_VAULT` ueberschreibt ihn (parallele Laeufe, eigener Ordner). Der Filter in `attachTo` haengt daran. */
+const VAULT_NAME = env.SHOTS_VAULT || REPO_NAME;
 /** Pflicht: `--port` oder `CDP_PORT`; gesetzt in `main()`. Kein Default 9222 (regulaere Instanz). */
 let PORT = 0;
 
@@ -448,7 +448,7 @@ const SHOTS: Shot[] = [
   {
     name: "settings.png",
     klasse: "detail",
-    zeigt: "Einstellungen-Tab, alle zehn Einstellungen",
+    zeigt: "Einstellungen-Tab, alle Einstellungen",
     async nimm(cdp) {
       // Das Einstellungen-Fenster ueber seine HERKUNFT identifizieren, nicht ueber
       // `attachTo("settings", …)`.
@@ -511,7 +511,7 @@ const SHOTS: Shot[] = [
       const s = await Cdp.connect(url);
       try {
         await requireUntil(s, `!!document.querySelector(".setting-item")`, "Tab kam nicht");
-        // Das Fenster ist niedriger als der Tab mit allen zehn Zeilen; ein Ausschnitt darueber hinaus kaeme schwarz (gemessen 2026-11-12).
+        // Das Fenster ist niedriger als der Tab mit allen Zeilen; ein Ausschnitt darueber hinaus kaeme schwarz (gemessen 2026-11-12).
         const breite = await s.evaluate<number>(`return window.innerWidth;`);
         await s.send("Emulation.setDeviceMetricsOverride", { width: breite, height: 2600, deviceScaleFactor: 1, mobile: false });
         await ruhe(600);
@@ -550,7 +550,7 @@ function zeigeVertrag(): void {
 }
 
 function setup(): void {
-  const vaultDir = stagingVaultDir(REPO_NAME);
+  const vaultDir = stagingVaultDir(VAULT_NAME);
   const log = buildVault({
     repoRoot: REPO_ROOT,
     vaultDir,

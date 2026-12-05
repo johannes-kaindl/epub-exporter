@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/epub-exporter/core/output-path.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.132.0, src/apps/epub-exporter/core/output-path.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { resolveOutputPath as kitResolveOutputPath, type OutputDestination } from "../../../kit/output-target";
 import { sanitizeBase as sanitizeBaseKit } from "../../../kit/filename-template";
 

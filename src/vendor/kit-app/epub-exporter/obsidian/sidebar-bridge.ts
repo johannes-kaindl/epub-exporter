@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.131.0, src/apps/epub-exporter/obsidian/sidebar-bridge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.132.0, src/apps/epub-exporter/obsidian/sidebar-bridge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, TFile } from "obsidian";
 import { SidebarSnapshot, WorkCopyState, buildBookChapters, buildFolderRows } from "../core/sidebar-model";
 import { isBookNote, parseBookMetadata, stripFrontmatter } from "../core/frontmatter";
