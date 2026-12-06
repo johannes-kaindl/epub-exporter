@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Changed
+
+- **Settings page:** the settings open as one overview with the sections Book, Chapters, Folder as a book, Storage and Appearance instead of one flat list. The output destination is now the row shared with the other exporters, and "Open the sidebar on startup" is the shared row too; your stored values are kept.
+- **Your own CSS:** a CSS file that would load something (an `@import` or a `url()` that points outside the book) is no longer applied in part: it is left out of the book as a whole, and the export reports which file and which line caused it.
+
 ## [0.12.0] — 2026-12-05
 
 ### Added

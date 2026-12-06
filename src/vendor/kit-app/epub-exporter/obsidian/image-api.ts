@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.132.0, src/apps/epub-exporter/obsidian/image-api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/epub-exporter/obsidian/image-api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { type ImageApi, SUPPORTED_IMAGE_API_VERSION } from "../core/image-api";
 import { readPluginApi } from "../../../kit-obsidian/plugin-api";
 

@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.132.0"
+      "ref": "0.135.0"
     },
     "code-kit": {
-      "ref": "0.112.0"
+      "ref": "0.115.0"
     }
   },
   "targets": [
@@ -123,7 +123,10 @@
         "theme-probe",
         "theme-scan",
         "obsidian-themes",
-        "shared-settings"
+        "shared-settings",
+        "output-destination-setting",
+        "setting-status",
+        "settings-overview"
       ],
       "rewrite": [
         [

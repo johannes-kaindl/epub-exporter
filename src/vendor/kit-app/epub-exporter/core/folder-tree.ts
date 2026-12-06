@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.132.0, src/apps/epub-exporter/core/folder-tree.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/epub-exporter/core/folder-tree.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { firstHeadingText } from "../../../kit/heading-title";
 import { baseName } from "../../../kit/rel-path";
 import { compareOrderedNames, parseOrderedName, type OrderedName } from "../../../kit/name-order";

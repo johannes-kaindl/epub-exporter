@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.132.0, src/apps/epub-exporter/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/epub-exporter/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`epub-exporter:<name>`), under the contract of the kit (`cli-actions`).
 // Each action translates parameters into the call the surface makes and the result into an answer; the work itself is in
 // `export.ts`, `book-frontmatter.ts` and `sidebar-bridge.ts`. The answers are English and do not go through the plugin's i18n.
@@ -14,6 +14,7 @@ import {
   type ExportPlan, type ExportPorts, type ExportStop,
 } from "./export";
 import { toFolderBookOptions, type EpubExporterSettings, type OutputDestination } from "./settings";
+import { outputTarget } from "./output";
 import { resolveFolderSource } from "./sidebar-bridge";
 
 const DESTINATION_NAMES: Record<OutputDestination, string> = {
@@ -24,10 +25,11 @@ const DESTINATION_NAMES: Record<OutputDestination, string> = {
 };
 
 /** What `epub-exporter:status` shows: settings and switches, nothing about image generation. */
-export function cliState(s: EpubExporterSettings): Record<string, unknown> {
+export function cliState(app: App, s: EpubExporterSettings): Record<string, unknown> {
+  const target = outputTarget(app, s);
   return {
-    output_destination: DESTINATION_NAMES[s.outputDestination] ?? cliStateText(String(s.outputDestination)),
-    output_folder: cliStateText(s.customFolder),
+    output_destination: DESTINATION_NAMES[target.destination] ?? cliStateText(String(target.destination)),
+    output_folder: cliStateText(target.folder),
     default_language: cliStateText(s.defaultLanguage),
     open_sidebar_on_startup: s.openSidebarOnStartup,
     folder_number_prefix: s.folderNumberPrefix,
@@ -108,7 +110,7 @@ function stopRefusal(stop: ExportStop, label: string): CliActionError {
 
 /** Everything both halves of `export` check before anything else: the destination, the target, whether it can run now. */
 async function preparedExport(app: App, settings: EpubExporterSettings, ports: ExportPorts, call: CliCall): Promise<{ pointed: Pointed; plan: ExportPlan }> {
-  if (settings.outputDestination === "share") throw SHARE_REFUSAL();
+  if (outputTarget(app, settings).destination === "share") throw SHARE_REFUSAL();
   if (call.target === null) throw new CliActionError("usage", "export needs a target", "Give path=, file= or folder=.");
   const pointed = pointedAt(app, settings, call.target);
   const plan = await planExport(ports, pointed.source);

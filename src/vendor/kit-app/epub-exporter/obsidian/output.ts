@@ -1,5 +1,7 @@
-// vendored from obsidian-kit@0.132.0, src/apps/epub-exporter/obsidian/output.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/epub-exporter/obsidian/output.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App } from "obsidian";
+import type { EpubExporterSettings } from "./settings";
+import { readOutputTarget, type OutputTarget } from "../../../kit-obsidian/output-destination-setting";
 import { ensureDir } from "../../../kit/ensure-dir";
 import { OutputDestination, resolveOutputPath, sanitizeBase } from "../core/output-path";
 import { getLang, t } from "../../../kit/i18n";
@@ -7,6 +9,11 @@ import { SHARE_EXPORT_STRINGS_DE, SHARE_EXPORT_STRINGS_EN, shareExport } from ".
 import { vaultDirname } from "../../../kit/vault-path";
 
 const MIME = "application/epub+zip";
+
+/** The output target that applies: the shared value of the Settings Assistant before the own one (kit `readOutputTarget`). Every read at an export or a status goes through here, never to `settings.outputDestination` directly. */
+export function outputTarget(app: App, settings: Pick<EpubExporterSettings, "outputDestination" | "customFolder">): OutputTarget {
+  return readOutputTarget(app, { destination: settings.outputDestination, folder: settings.customFolder }, "besideNote");
+}
 
 export async function writeEpub(
   app: App,

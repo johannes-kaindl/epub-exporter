@@ -1,10 +1,10 @@
-// vendored from obsidian-kit@0.132.0, src/apps/epub-exporter/obsidian/export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/epub-exporter/obsidian/export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The export as a function with a result: the surface (main.ts) says its notices from the result, the CLI (cli.ts) builds its
 // answer from it. Nothing here shows a notice. (The share destination hands over through the kit, which asks and reports itself.)
 import { normalizePath, type App } from "obsidian";
 import { assembleBook, planBook, type AssemblerDeps, type BookPlan, type BookSource, type ChapterRenderFinding } from "./book-assembler";
 import { createAssemblerDeps } from "./deps";
-import { writeEpub } from "./output";
+import { outputTarget, writeEpub } from "./output";
 import type { EpubExporterSettings } from "./settings";
 import { buildEpub } from "../core/epub-builder";
 import { parseBookMetadata } from "../core/frontmatter";
@@ -14,6 +14,7 @@ import { vaultDirname } from "../../../kit/vault-path";
 import type { ExportThemeProblem } from "../../../kit-obsidian/theme-export";
 import { themedBookCss } from "../core/book-theme";
 import { BOOK_THEME_KEY, readBookTheme } from "./theme";
+import type { OutputTarget } from "../../../kit-obsidian/output-destination-setting";
 
 export interface ExportPorts {
   deps: AssemblerDeps;
@@ -81,8 +82,8 @@ async function attachmentPathFor(app: App, source: BookSource, title: string): P
 }
 
 /** The folder, name and settings values the output path is built from. `attachmentPath` stays empty for the other destinations. */
-function outputContext(app: App, settings: EpubExporterSettings, source: BookSource, title: string, attachmentPath: string) {
-  return { baseName: title, noteDir: noteDirOf(app, source), customFolder: settings.customFolder, attachmentPath };
+function outputContext(app: App, target: OutputTarget, source: BookSource, title: string, attachmentPath: string) {
+  return { baseName: title, noteDir: noteDirOf(app, source), customFolder: target.folder, attachmentPath };
 }
 
 export type ExportDestination =
@@ -91,7 +92,8 @@ export type ExportDestination =
 
 /** The path the export of `plan` writes to, found without writing anything. */
 export async function previewDestination(app: App, settings: EpubExporterSettings, plan: ExportPlan): Promise<ExportDestination> {
-  const dest = settings.outputDestination;
+  const target = outputTarget(app, settings);
+  const dest = target.destination;
   if (dest === "share") return { ok: false, reason: "share" };
   let attachmentPath = "";
   if (dest === "attachmentFolder") {
@@ -100,7 +102,7 @@ export async function previewDestination(app: App, settings: EpubExporterSetting
     if (peeked === null) return { ok: false, reason: "attachment-folder-unknown" };
     attachmentPath = peeked;
   }
-  const path = resolveOutputPath(dest, outputContext(app, settings, plan.source, plan.title, attachmentPath));
+  const path = resolveOutputPath(dest, outputContext(app, target, plan.source, plan.title, attachmentPath));
   if (path === null) return { ok: false, reason: "share" };
   return { ok: true, path, replaces: await app.vault.adapter.exists(path) };
 }
@@ -121,8 +123,9 @@ export async function runExport(app: App, settings: EpubExporterSettings, ports:
 
   const bytes = buildEpub(book);
   const title = book.metadata.title;
-  const attachmentPath = settings.outputDestination === "attachmentFolder" ? await attachmentPathFor(app, plan.source, title) : "";
-  const { savedPath, replaced } = await writeEpub(app, bytes, settings.outputDestination, outputContext(app, settings, plan.source, title, attachmentPath));
+  const target = outputTarget(app, settings);
+  const attachmentPath = target.destination === "attachmentFolder" ? await attachmentPathFor(app, plan.source, title) : "";
+  const { savedPath, replaced } = await writeEpub(app, bytes, target.destination, outputContext(app, target, plan.source, title, attachmentPath));
 
   return {
     ok: true, savedPath, replaced, chapterCount: book.chapters.length, missing, simplifiedCount, simplifiedKinds, renderFindings,

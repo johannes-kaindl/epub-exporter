@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.132.0, src/apps/epub-exporter/obsidian/hub-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/epub-exporter/obsidian/hub-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, ItemView, WorkspaceLeaf, TFile } from "obsidian";
 import { SidebarSnapshot, buildSidebarModel } from "../core/sidebar-model";
 import { renderSidebar, SidebarHandlers } from "./sidebar-render";

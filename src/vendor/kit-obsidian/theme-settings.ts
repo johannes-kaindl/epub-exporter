@@ -1,11 +1,12 @@
-// vendored from obsidian-kit@0.132.0, src/obsidian/theme-settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/obsidian/theme-settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Setting } from "obsidian";
-import type { App, DropdownComponent, SettingDefinitionRender } from "obsidian";
+import type { App, DropdownComponent, SettingDefinitionRender, SliderComponent } from "obsidian";
 import { debounced } from "../kit/debounce";
 import { checkThemeCss, type ThemeCssFinding } from "../kit/theme-css-check";
 import { printTheme, type PrintMode } from "../kit/print-profile";
 import type { ThemeValues } from "../kit/theme-roles";
 import { FolderSuggest } from "./folder-suggest";
+import { fillText, kitTexts } from "./setting-status";
 import { buildStatus, paintStatus } from "./status-indicator";
 import type { ThemeChoice, ThemeSourceStore, ThemeStoreWarning } from "./theme-source-store";
 import { capText } from "../kit/text-clip";
@@ -318,6 +319,113 @@ export function buildThemeSettings(containerEl: HTMLElement, opts: ThemeSettings
     r.draw(setting);
     return setting;
   });
+}
+
+// ── Druckgröße (Welle 42, Einstellungs-Angleichung D10) ─────────────────────
+
+export interface PrintSizeTexts {
+  name: string;
+  desc: string;
+  /** `{size}`: ein eigener Wert. */
+  value: string;
+  /** `{size}`: ohne eigenen Wert, die Größe des Themes. */
+  themeValue: string;
+  /** Tooltip des Zurücksetzen-Knopfs. */
+  reset: string;
+}
+
+export const PRINT_SIZE_TEXTS_EN: PrintSizeTexts = {
+  name: "Print size",
+  desc: "Base font size of the PDF. Without a value of your own the theme's size applies.",
+  value: "{size} pt",
+  themeValue: "{size} pt (theme)",
+  reset: "Use the theme's size",
+};
+
+export const PRINT_SIZE_TEXTS_DE: PrintSizeTexts = {
+  name: "Druckgröße",
+  desc: "Grundschriftgröße im PDF. Ohne eigenen Wert gilt die Größe des Themes.",
+  value: "{size} pt",
+  themeValue: "{size} pt (Theme)",
+  reset: "Größe des Themes verwenden",
+};
+
+/** Die Texte von `lang` (Vorgabe Englisch), die angegebenen Felder ersetzt. */
+export function resolvePrintSizeTexts(override?: Partial<PrintSizeTexts> & { lang?: "en" | "de" }): PrintSizeTexts {
+  return kitTexts({ en: PRINT_SIZE_TEXTS_EN, de: PRINT_SIZE_TEXTS_DE }, override);
+}
+
+/** Ein gespeicherter Wert als eigene Druckgröße in Punkt; `null` heißt „Größe des Themes“ (`null`, `undefined`, `""`, nicht lesbar, 0 oder weniger). Zahlen als Text gelten (letterhead speicherte so). Es wird nicht geklemmt. */
+export function normalizePrintSize(stored: unknown): number | null {
+  const n = typeof stored === "number" ? stored : typeof stored === "string" && stored.trim() !== "" ? Number(stored) : Number.NaN;
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+function sizeText(texts: PrintSizeTexts, template: string, size: number, lang: "en" | "de" | undefined): string {
+  const number = String(size);
+  return fillText(template, { size: lang === "de" ? number.replace(".", ",") : number });
+}
+
+/** Der Kurzwert für eine Übersicht: „11 pt“ oder „10 pt (Theme)“. */
+export function printSizeLabel(stored: unknown, themeSize: number, lang?: "en" | "de"): string {
+  const texts = resolvePrintSizeTexts({ lang });
+  const own = normalizePrintSize(stored);
+  return own === null ? sizeText(texts, texts.themeValue, themeSize, lang) : sizeText(texts, texts.value, own, lang);
+}
+
+export interface PrintSizeOptions {
+  /** Der gespeicherte Wert, bei jedem Zeichnen frisch gelesen (siehe {@link normalizePrintSize}). */
+  value: () => unknown;
+  /** Der neue Wert; `null` heißt „Größe des Themes“. Der Aufrufer speichert und ruft hier kein `update()`: es baute die Zeile mitten im Ziehen neu. */
+  onChange: (value: number | null) => void | Promise<void>;
+  /** Die Größe des gewählten Themes in Punkt, bei jedem Zeichnen frisch gelesen. Nach einem Theme-Wechsel ruft der Aufrufer `update()`. */
+  themeSize: () => number;
+  /** Grenzen des Reglers; Vorgabe 6 bis 24 in Schritten von 0,5. Ein Wert außerhalb (eigener oder Theme) weitet sie, statt verschoben zu erscheinen. */
+  min?: number;
+  max?: number;
+  step?: number;
+  name?: string;
+  desc?: string;
+  aliases?: string[];
+  lang?: "en" | "de";
+  texts?: Partial<PrintSizeTexts>;
+}
+
+/** Die Zeile „Druckgröße“: Schieberegler mit dem Wert daneben, ohne eigenen Wert die Größe des Themes, Zurücksetzen führt dorthin. */
+export function printSizeSettingDefinition(o: PrintSizeOptions): SettingDefinitionRender {
+  const texts = resolvePrintSizeTexts({ ...o.texts, lang: o.lang });
+  const name = o.name ?? texts.name;
+  const desc = o.desc ?? texts.desc;
+  const draw = (setting: Setting): void => {
+    setting.setName(name).setDesc(desc);
+    const theme = o.themeSize();
+    let own = normalizePrintSize(o.value());
+    let silent = false;
+    let slider: SliderComponent | null = null;
+    setting.addSlider((s) => {
+      slider = s;
+      const shown = own ?? theme;
+      const step = o.step ?? 0.5;
+      // Die Grenzen liegen auf dem Raster, sonst verschiebt ein krummer Theme-Wert alle wählbaren Größen.
+      s.setLimits(Math.floor(Math.min(o.min ?? 6, theme, shown) / step) * step, Math.ceil(Math.max(o.max ?? 24, theme, shown) / step) * step, step);
+      s.setDisplayFormat((v) => (own === null && Math.abs(v - theme) <= step / 2 ? sizeText(texts, texts.themeValue, theme, o.lang) : sizeText(texts, texts.value, v, o.lang)));
+      s.setValue(shown);
+      s.sliderEl.setAttribute("aria-label", name);
+      s.onChange((v) => {
+        if (silent) return;
+        own = v;
+        void o.onChange(v);
+      });
+    });
+    setting.addExtraButton((b) => b.setIcon("rotate-ccw").setTooltip(texts.reset).onClick(() => {
+      own = null;
+      silent = true; // das Zurückstellen des Reglers ist keine Eingabe
+      slider?.setValue(theme);
+      silent = false;
+      void o.onChange(null);
+    }));
+  };
+  return { name, desc, ...(o.aliases !== undefined ? { aliases: o.aliases } : {}), render: draw };
 }
 
 /** Styles der Zeilen; Konsumenten kopieren die Konstante wortgleich in ihre `styles.css` (Kit-Vertrag), dazu STATUS_INDICATOR_CSS. Nur Theme-Variablen. */

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.132.0, src/apps/epub-exporter/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/epub-exporter/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, TFile, TFolder, Menu, WorkspaceLeaf, type App, type Plugin } from "obsidian";
 import { readObsidianLanguage } from "../../../kit-obsidian/plugin-language";
 import { isInFolder } from "../../../kit/folder-scope";
@@ -10,7 +10,8 @@ import type { ThemeSourceStore } from "../../../kit-obsidian/theme-source-store"
 import { bookThemeStore } from "./theme";
 import { sanitizeBase } from "../core/output-path";
 import { EpubSettingTab } from "./settings-tab";
-import { installUpdateOnShow } from "../../../kit-obsidian/settings_walker";
+import { installUpdateOnShow, refreshSettingsTab } from "../../../kit-obsidian/settings_walker";
+import { watchOutputTarget } from "../../../kit-obsidian/output-destination-setting";
 import { coerceSettings, EpubExporterSettings, toFolderBookOptions } from "./settings";
 import { getLang, pickLang, t } from "../../../kit/i18n";
 import { EpubHubView, VIEW_TYPE_EPUB_HUB, resolveTargetFile, SidebarBridge } from "./hub-view";
@@ -62,6 +63,8 @@ export class EpubExporterApp {
     this.plugin.addSettingTab(settingTab);
     // The cover row says whether the image provider is there: that is another plugin's state, so the list is read again whenever the tab shows.
     this.plugin.register(installUpdateOnShow(settingTab));
+    // The shared output target (Settings Assistant) can change while the tab is open: the rows show the value that applies.
+    watchOutputTarget(this.app, this.plugin, () => { refreshSettingsTab(settingTab); });
 
     // Ribbon opens the sidebar (spec §5.1 "per Ribbon erreichbar", matching the
     // sibling hub plugins). Export lives on the command, the sidebar button, and
@@ -126,7 +129,7 @@ export class EpubExporterApp {
     this.plugin.registerEvent(this.app.vault.on("rename", (file, oldPath: string) => { this.followRename(oldPath, file.path); }));
 
     // The commands at the Obsidian CLI (`epub-exporter:status` and the actions of `obsidian/cli.ts`); nothing on an app without the API.
-    registerCliActions(this.plugin, epubCliActions(() => this.settings), { state: () => cliState(this.settings) });
+    registerCliActions(this.plugin, epubCliActions(() => this.settings), { state: () => cliState(this.app, this.settings) });
 
     // Gotcha Z.37: never auto-open unconditionally — gated on the setting and onLayoutReady.
     this.app.workspace.onLayoutReady(() => {

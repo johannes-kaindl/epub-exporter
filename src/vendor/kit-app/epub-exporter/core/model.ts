@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.132.0, src/apps/epub-exporter/core/model.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/epub-exporter/core/model.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 export interface BookMetadata {
   title: string;
   authors: string[];
