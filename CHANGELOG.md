@@ -4,6 +4,21 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- Exports with more than one chapter show their progress, with a **Cancel** button.
+
+### Changed
+
+- Folder books sort the same on every device (umlauts come after z).
+- Frontmatter keys are found in any spelling.
+
+### Fixed
+
+- Consolidating a book keeps dead embeds, section links and text between chapters, and no longer overwrites a folder that differs only in case.
+- An existing EPUB is replaced safely.
+- The title of an embedded note gets its own paragraph.
+
 ## [0.13.0] — 2026-12-06
 
 ### Changed

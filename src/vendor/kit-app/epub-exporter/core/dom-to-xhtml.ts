@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/epub-exporter/core/dom-to-xhtml.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/epub-exporter/core/dom-to-xhtml.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { escapeHtmlAttr, escapeHtmlText } from "../../../kit/html-escape";
 
 export interface RenderContext {
@@ -111,7 +111,8 @@ function serializeNode(node: Node, ctx: RenderContext): string {
     const cls = /^[a-z][a-z0-9-]*$/i.test(type) ? `callout callout-${type.toLowerCase()}` : "callout";
     return `<blockquote class="${cls}">${serializeChildren(el, ctx)}</blockquote>`;
   }
-  if (tag === "div" && el.classList.contains("callout-title")) {
+  // The same for the title of an embedded note: bare text in a div, which unwrapped would be loose text between the blocks.
+  if (tag === "div" && isTitleDiv(el)) {
     const title = serializeChildren(el, ctx);
     return title.trim() === "" ? "" : `<p><strong>${title}</strong></p>`;
   }
@@ -137,6 +138,10 @@ function serializeNode(node: Node, ctx: RenderContext): string {
   return escapeHtmlText(el.textContent ?? "");
 }
 
+function isTitleDiv(el: Element): boolean {
+  return el.classList.contains("callout-title") || el.classList.contains("markdown-embed-title");
+}
+
 // Does this node come out of serializeNode as (or containing) a block element? Mirrors the branches above: unknown elements, math,
 // images and checkboxes come out as text or inline markup; containers and inline wrappers pass their children's answer through.
 function emitsBlock(node: Node): boolean {
@@ -144,7 +149,7 @@ function emitsBlock(node: Node): boolean {
   const el = node as Element;
   const tag = el.tagName.toLowerCase();
   if (el.classList.contains("callout-icon") || tag === "mjx-container" || el.classList.contains("math")) return false;
-  if (tag === "div" && (el.classList.contains("callout") || el.classList.contains("callout-title"))) return true;
+  if (tag === "div" && (el.classList.contains("callout") || isTitleDiv(el))) return true;
   if (BLOCK.has(tag)) return true;
   if (UNWRAP.has(tag) || INLINE.has(tag) || tag === "a") return Array.from(el.childNodes).some(emitsBlock);
   return false;

@@ -1,7 +1,7 @@
-// vendored from obsidian-kit@0.135.0, src/apps/epub-exporter/obsidian/sidebar-bridge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/epub-exporter/obsidian/sidebar-bridge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, TFile } from "obsidian";
 import { SidebarSnapshot, WorkCopyState, buildBookChapters, buildFolderRows } from "../core/sidebar-model";
-import { isBookNote, parseBookMetadata, stripFrontmatter } from "../core/frontmatter";
+import { isBookNote, parseBookMetadata, stripFrontmatter, chapterTitleOf } from "../core/frontmatter";
 import { buildBookTree, fileInputFromNote } from "../core/folder-tree";
 import { workCopyPath } from "../core/work-copy";
 import { createAssemblerDeps } from "./deps";
@@ -24,8 +24,7 @@ export async function buildSnapshot(app: App, defaultLanguage: string): Promise<
       const dest = app.metadataCache.getFirstLinkpathDest(target, file.path);
       if (!(dest instanceof TFile) || dest.extension !== "md") return null;
       const destFm = (app.metadataCache.getFileCache(dest)?.frontmatter ?? {}) as Record<string, unknown>;
-      const ct = destFm["chapter_title"];
-      return { title: typeof ct === "string" && ct ? ct : dest.basename };
+      return { title: chapterTitleOf(destFm) ?? dest.basename };
     });
     const title = parseBookMetadata(fm, { fallbackTitle: file.basename, defaultLanguage }).title;
     return { kind: "book", title, chapters };

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/epub-exporter/obsidian/export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/epub-exporter/obsidian/export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The export as a function with a result: the surface (main.ts) says its notices from the result, the CLI (cli.ts) builds its
 // answer from it. Nothing here shows a notice. (The share destination hands over through the kit, which asks and reports itself.)
 import { normalizePath, type App } from "obsidian";
@@ -107,12 +107,19 @@ export async function previewDestination(app: App, settings: EpubExporterSetting
   return { ok: true, path, replaces: await app.vault.adapter.exists(path) };
 }
 
+/** What the surface hears while the export runs. A throw from either stops it, and nothing is written. */
+export interface ExportHooks {
+  beforeChapter?(done: number, total: number, label: string): Promise<void>;
+  /** All chapters are drawn, the file comes next. */
+  beforeWrite?(): void;
+}
+
 /** Draws the chapters of `plan` and writes the book to the destination of the settings. Throws when reading or writing fails. */
-export async function runExport(app: App, settings: EpubExporterSettings, ports: ExportPorts, plan: ExportPlan): Promise<ExportResult> {
+export async function runExport(app: App, settings: EpubExporterSettings, ports: ExportPorts, plan: ExportPlan, hooks: ExportHooks = {}): Promise<ExportResult> {
   const stop = exportStop(ports, plan);
   if (stop) return { ok: false, reason: stop };
   const { book, simplifiedCount, simplifiedKinds, missing, renderFindings } = await assembleBook(
-    ports.deps, plan.source, { defaultLanguage: settings.defaultLanguage }, plan.book,
+    ports.deps, plan.source, { defaultLanguage: settings.defaultLanguage, beforeChapter: hooks.beforeChapter?.bind(hooks) }, plan.book,
   );
   // The window can be hidden while the chapters are drawn: then they are empty, and nothing is written.
   if (renderFindings.some((r) => r.finding.kind === "window-hidden")) return { ok: false, reason: "window-hidden" };
@@ -121,6 +128,7 @@ export async function runExport(app: App, settings: EpubExporterSettings, ports:
   const theme = await readBookTheme(app, settings, plan.book.frontmatter);
   book.css = themedBookCss(theme.values, theme.custom);
 
+  hooks.beforeWrite?.();
   const bytes = buildEpub(book);
   const title = book.metadata.title;
   const target = outputTarget(app, settings);
@@ -134,6 +142,8 @@ export async function runExport(app: App, settings: EpubExporterSettings, ports:
 }
 
 /** Plan and run in one: what the surface calls. */
-export async function exportBook(app: App, settings: EpubExporterSettings, source: BookSource, ports: ExportPorts = createExportPorts(app)): Promise<ExportResult> {
-  return runExport(app, settings, ports, await planExport(ports, source));
+export async function exportBook(
+  app: App, settings: EpubExporterSettings, source: BookSource, ports: ExportPorts = createExportPorts(app), hooks: ExportHooks = {},
+): Promise<ExportResult> {
+  return runExport(app, settings, ports, await planExport(ports, source), hooks);
 }

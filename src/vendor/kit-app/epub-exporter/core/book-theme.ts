@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/epub-exporter/core/book-theme.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/epub-exporter/core/book-theme.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { themeRoleValues, isSafeThemeValue, type ThemeRole, type ThemeValues, type ThemeVariant } from "../../../kit/theme-roles";
 import { DEFAULT_BOOK_CSS } from "./epub-builder";
 

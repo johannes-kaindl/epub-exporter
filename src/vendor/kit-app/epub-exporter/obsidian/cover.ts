@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/epub-exporter/obsidian/cover.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/epub-exporter/obsidian/cover.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, base64ToArrayBuffer, normalizePath } from "obsidian";
 import { setCoverPath } from "../core/frontmatter";
 import { splitFrontmatter } from "../../../kit/frontmatter";

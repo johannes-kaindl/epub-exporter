@@ -1,6 +1,6 @@
-// vendored from obsidian-kit@0.135.0, src/apps/epub-exporter/obsidian/book-assembler.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/epub-exporter/obsidian/book-assembler.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Book, Chapter, ImageAsset, TocEntry } from "../core/model";
-import { parseBookMetadata, isBookNote } from "../core/frontmatter";
+import { parseBookMetadata, isBookNote, chapterTitleOf } from "../core/frontmatter";
 import { parseEmbedSpine } from "../core/spine-parser";
 import { buildBookTree, fileInputFromNote, flattenPages, type BookNode, type BookTree, type FolderBookOptions } from "../core/folder-tree";
 import { createLinkResolver } from "../../../kit/link-resolver";
@@ -127,9 +127,7 @@ function normalizeLinkTarget(target: string): string {
 }
 
 function chapterTitle(note: NoteData): string {
-  const ct = note.frontmatter["chapter_title"];
-  if (typeof ct === "string" && ct) return ct;
-  return note.basename;
+  return chapterTitleOf(note.frontmatter) ?? note.basename;
 }
 
 /** The picture types every EPUB reader understands (EPUB 3 core media types). Anything else stays out of the book. */
@@ -247,7 +245,12 @@ export async function planBook(deps: AssemblerDeps, source: BookSource): Promise
 export async function assembleBook(
   deps: AssemblerDeps,
   source: BookSource,
-  opts: { defaultLanguage: string; rng?: () => number },
+  opts: {
+    defaultLanguage: string;
+    rng?: () => number;
+    /** Called before each chapter is drawn; a throw stops the assembly. */
+    beforeChapter?: (done: number, total: number, label: string) => Promise<void>;
+  },
   planned?: BookPlan
 ): Promise<AssembledBook> {
   const outline = planned ?? (await planBook(deps, source));
@@ -266,7 +269,8 @@ export async function assembleBook(
   const chapters: Chapter[] = [];
   const renderFindings: ChapterRenderFinding[] = [];
 
-  for (const plan of plans) {
+  for (const [done, plan] of plans.entries()) {
+    await opts.beforeChapter?.(done, plans.length, plan.title);
     const xhtml = await deps.renderMarkdown(plan.body, plan.sourcePath, async (rendered) => {
       for (const finding of rendered.findings) renderFindings.push({ notePath: plan.sourcePath, finding });
       const count = (kind: string): void => {

@@ -1,6 +1,7 @@
-// vendored from obsidian-kit@0.135.0, src/apps/epub-exporter/core/frontmatter.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/epub-exporter/core/frontmatter.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { splitFrontmatter, wikilinkOf } from "../../../kit/frontmatter";
 import { isFrontmatterKeyName, patchFrontmatter } from "../../../kit/frontmatter-patch";
+import { buildFmIndex, getField, normFieldKey, type FmIndex } from "../../../kit/frontmatter-field";
 import { coerceStringList, scalarToString } from "../../../kit/string-list";
 import { BookMetadata } from "./model";
 import { generateUrnUuid } from "./uuid";
@@ -25,12 +26,15 @@ const ALIASES: Record<string, string[]> = {
   coverPrompt: ["cover_prompt", "coverPrompt", "titelbild_prompt"],
 };
 
-function pick(fm: Record<string, unknown>, canonical: string): unknown {
-  for (const key of ALIASES[canonical] ?? [canonical]) {
-    const v = fm[key];
-    if (v !== undefined && v !== null && v !== "") return v;
-  }
-  return undefined;
+// A key is found whatever its case, blanks, `_` and `-` (`Titel`, `Series Index`), by the kit's reader.
+function pick(fm: FmIndex, canonical: string): unknown {
+  return getField(fm, ALIASES[canonical] ?? [canonical]);
+}
+
+/** `chapter_title` of a note, trimmed; `null` when it has none. */
+export function chapterTitleOf(frontmatter: Record<string, unknown>): string | null {
+  const v = getField(buildFmIndex(frontmatter), ["chapter_title"]);
+  return typeof v === "string" && v.trim() !== "" ? v.trim() : null;
 }
 
 function asString(v: unknown): string | undefined {
@@ -53,21 +57,22 @@ export function parseBookMetadata(
   fm: Record<string, unknown>,
   opts: ParseOptions
 ): BookMetadata {
-  const identifier = asString(pick(fm, "identifier")) || generateUrnUuid(opts.rng);
+  const idx = buildFmIndex(fm);
+  const identifier = asString(pick(idx, "identifier")) || generateUrnUuid(opts.rng);
   return {
-    title: asString(pick(fm, "title")) || opts.fallbackTitle,
-    authors: coerceStringList(pick(fm, "author")),
-    language: asString(pick(fm, "language")) || opts.defaultLanguage,
+    title: asString(pick(idx, "title")) || opts.fallbackTitle,
+    authors: coerceStringList(pick(idx, "author")),
+    language: asString(pick(idx, "language")) || opts.defaultLanguage,
     identifier,
-    description: asString(pick(fm, "description")),
-    publisher: asString(pick(fm, "publisher")),
-    date: asString(pick(fm, "date")),
-    series: asString(pick(fm, "series")),
-    seriesIndex: asString(pick(fm, "seriesIndex")),
-    subjects: coerceStringList(pick(fm, "subject")),
-    rights: asString(pick(fm, "rights")),
-    coverImagePath: asString(pick(fm, "cover")),
-    coverPrompt: asString(pick(fm, "coverPrompt")),
+    description: asString(pick(idx, "description")),
+    publisher: asString(pick(idx, "publisher")),
+    date: asString(pick(idx, "date")),
+    series: asString(pick(idx, "series")),
+    seriesIndex: asString(pick(idx, "seriesIndex")),
+    subjects: coerceStringList(pick(idx, "subject")),
+    rights: asString(pick(idx, "rights")),
+    coverImagePath: asString(pick(idx, "cover")),
+    coverPrompt: asString(pick(idx, "coverPrompt")),
   };
 }
 
@@ -137,8 +142,10 @@ const KEY_LINE = /^([A-Za-z0-9_][\w .-]*?):/;
 /**
  * Sets one canonical field in the head, under the alias the note already uses.
  *
- * The kit knows no aliases, so the key is looked up here: case-insensitive, and
- * with several aliases present the first of `ALIASES` wins (the one `pick()` reads).
+ * The key is looked up here the way `pick()` reads it (kit `normFieldKey`): with
+ * several aliases present the first of `ALIASES` wins, and with several spellings of
+ * one alias the last one in the head (the kit's index lets the later key win).
+ * A key wrapped in `_` or `-` (`_cover`) is the user's own and is never written.
  * The key found is written as found. With none present the canonical English key
  * is appended. When the kit refuses (block scalar, unclosed fence, key or value it
  * cannot write) the head comes back unchanged.
@@ -149,13 +156,14 @@ function setAliased(frontmatter: string, canonical: string, value: string): stri
     const m = KEY_LINE.exec(line);
     // The reader trims the name (`cover :` is `cover`); a name the kit's writer would refuse is not offered as the key to set.
     const name = (m?.[1] ?? "").trim();
-    if (isFrontmatterKeyName(name)) present.add(name);
+    if (isFrontmatterKeyName(name) && !/^[_-]|[_-]$/.test(name)) present.add(name);
   }
   const names = ALIASES[canonical] ?? [canonical];
-  const wanted = names.map((n) => n.toLowerCase());
+  const wanted = names.map((n) => normFieldKey(n));
   let key: string | undefined;
+  const lastFirst = [...present].reverse();
   for (const w of wanted) {
-    key = [...present].find((k) => k.toLowerCase() === w);
+    key = lastFirst.find((k) => normFieldKey(k) === w);
     if (key !== undefined) break;
   }
   const r = patchFrontmatter(frontmatter, { set: { [key ?? names[0] ?? canonical]: value }, protect: [] });

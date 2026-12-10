@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/epub-exporter/core/epub-builder.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/epub-exporter/core/epub-builder.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Book, TocEntry } from "./model";
 import { createZip, type ZipEntry } from "../../../kit/zip";
 import { escapeHtmlAttr } from "../../../kit/html-escape";
@@ -191,7 +191,13 @@ export function buildEpub(book: Book): Uint8Array {
   for (const img of book.images) {
     entries.push({ path: `OEBPS/${img.href}`, data: img.data });
   }
-  return createZip(entries);
+  try {
+    return createZip(entries);
+  } catch (e) {
+    // The zip writer refuses what would make a broken archive (a path used twice, 4 GiB and more).
+    if (e instanceof RangeError) throw new Error(`Cannot build the EPUB archive: ${e.message}`, { cause: e });
+    throw e;
+  }
 }
 
 export const DEFAULT_BOOK_CSS = `body { font-family: serif; line-height: 1.5; margin: 1em; }

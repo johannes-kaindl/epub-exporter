@@ -1,6 +1,8 @@
-// vendored from obsidian-kit@0.135.0, src/apps/epub-exporter/core/consolidate-plan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/epub-exporter/core/consolidate-plan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { sanitizeBase } from "./output-path";
 import { baseName } from "../../../kit/rel-path";
+import { foldCase } from "../../../kit/fold-case";
+import { matchEmbedLine } from "./spine-parser";
 
 function splitExt(name: string): [string, string] {
   const dot = name.lastIndexOf(".");
@@ -42,7 +44,8 @@ export interface ConsolidateChapterInput {
 export interface ConsolidateInput {
   bookTitle: string;
   chapters: ConsolidateChapterInput[];
-  leadingProse: string;
+  /** The body of the book note. `chapters` has one entry per chapter line in it (`matchEmbedLine`), in order. */
+  bookBody: string;
   coverPath: string | null;
   assetMode: AssetMode;
   existingFolderNames: string[];
@@ -68,22 +71,41 @@ export interface ConsolidatePlan {
   skipped: number;
 }
 
+// Compared case-folded: on a case-insensitive disk (macOS, Windows) "garden" and "Garden" are one folder, and the copied
+// `_assets` would overwrite the files already in it.
 function uniqueFolderName(base: string, existing: string[]): string {
-  const taken = new Set(existing);
-  if (!taken.has(base)) return base;
+  const taken = new Set(existing.map((name) => foldCase(name)));
+  if (!taken.has(foldCase(base))) return base;
   for (let n = 2; ; n++) {
     const candidate = `${base} (${n})`;
-    if (!taken.has(candidate)) return candidate;
+    if (!taken.has(foldCase(candidate))) return candidate;
   }
+}
+
+/** The path inside `![[…]]`, up to a section, block or alias. */
+const EMBED_PATH = /!\[\[[^\]#|^]*/;
+
+/** The book note as it was, with the path of each chapter line pointed at the chapter's new file. Dead embeds, section and
+ *  alias suffixes and the text between the lines stay where they are. */
+function rewriteBookBody(body: string, targets: ReadonlyArray<string | null>): string {
+  let chapter = 0;
+  const lines = body.split(/\r?\n/).map((line) => {
+    if (matchEmbedLine(line) === null) return line;
+    const target = targets[chapter++];
+    return target ? line.replace(EMBED_PATH, () => `![[${target.replace(/\.md$/i, "")}`) : line;
+  });
+  return lines.join("\n").replace(/^(?:[ \t]*\n)+/, "").trimEnd();
 }
 
 export function buildConsolidatePlan(input: ConsolidateInput): ConsolidatePlan {
   const folderName = uniqueFolderName(sanitizeBase(input.bookTitle), input.existingFolderNames);
 
-  const present = input.chapters.filter(
+  const found = input.chapters.filter(
     (c): c is ConsolidateChapterInput & { sourcePath: string } => c.sourcePath !== null
   );
-  const skipped = input.chapters.length - present.length;
+  const skipped = input.chapters.length - found.length;
+  // A note embedded twice (two of its sections) is one file: a second move would find nothing left to move.
+  const present = [...new Map(found.map((c) => [c.sourcePath, c])).values()];
   const width = Math.max(2, String(present.length).length);
 
   const chapters: PlannedChapterOp[] = present.map((c, i) => {
@@ -95,11 +117,11 @@ export function buildConsolidatePlan(input: ConsolidateInput): ConsolidatePlan {
     };
   });
 
-  const embedLines = chapters
-    .map((c) => `![[${c.targetName.replace(/\.md$/i, "")}]]`)
-    .join("\n");
-  const prose = input.leadingProse.trim();
-  const bookNoteBody = prose ? `${prose}\n\n${embedLines}` : embedLines;
+  const targetBySource = new Map(chapters.map((c) => [c.sourcePath, c.targetName]));
+  const bookNoteBody = rewriteBookBody(
+    input.bookBody,
+    input.chapters.map((c) => (c.sourcePath === null ? null : targetBySource.get(c.sourcePath) ?? null))
+  );
 
   const assetState: AssetPlanState = { assets: [], bySource: new Map(), usedNames: new Set() };
   let coverTarget: string | null = null;

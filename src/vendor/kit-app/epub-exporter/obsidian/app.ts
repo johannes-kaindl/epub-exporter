@@ -1,5 +1,6 @@
-// vendored from obsidian-kit@0.135.0, src/apps/epub-exporter/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/epub-exporter/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, TFile, TFolder, Menu, WorkspaceLeaf, type App, type Plugin } from "obsidian";
+import { EXPORT_PROGRESS_STRINGS_DE, EXPORT_PROGRESS_STRINGS_EN, isExportCancelled, startExportProgress, type ExportProgress } from "../../../kit-obsidian/export-progress";
 import { readObsidianLanguage } from "../../../kit-obsidian/plugin-language";
 import { isInFolder } from "../../../kit/folder-scope";
 import type { BookSource, ChapterRenderFinding } from "./book-assembler";
@@ -241,8 +242,18 @@ export class EpubExporterApp {
 
   /** The export from the surface: the core returns what happened (`exportBook`), the notices are said here. */
   private async exportSource(source: BookSource): Promise<void> {
+    // A book of several chapters takes a while to draw: the kit's notice with the count and a Cancel button. One chapter needs none.
+    const shown: { progress?: ExportProgress } = {};
     try {
-      const result = await exportBook(this.app, this.settings, source);
+      const result = await exportBook(this.app, this.settings, source, undefined, {
+        beforeChapter: async (done, total, label) => {
+          if (total < 2) return;
+          shown.progress ??= startExportProgress({ total, strings: getLang() === "de" ? EXPORT_PROGRESS_STRINGS_DE : EXPORT_PROGRESS_STRINGS_EN });
+          await shown.progress.checkpoint({ done, label });
+        },
+        beforeWrite: () => shown.progress?.setPhase("writing"),
+      });
+      shown.progress?.close();
       if (!result.ok) {
         new Notice(t(result.reason === "window-hidden" ? "notice.renderHidden" : "notice.noChapters"));
         return;
@@ -257,8 +268,11 @@ export class EpubExporterApp {
         new Notice(t("notice.simplified", result.simplifiedCount, top));
       }
     } catch (e) {
+      if (isExportCancelled(e)) return;
       console.error("EPUB Exporter: export failed", e);
       new Notice(t("notice.exportFailed"));
+    } finally {
+      shown.progress?.close();
     }
   }
 
@@ -351,7 +365,7 @@ export class EpubExporterApp {
     new CoverModal(
       this.app,
       { prompt, hasCover: !!meta.coverImagePath, status },
-      (choice, modal) => { void this.runCoverGeneration(file, api, choice, modal); }
+      (choice, modal) => { void this.runCoverGeneration(file, api, choice, modal, prompt); }
     ).open();
   }
 
@@ -359,7 +373,9 @@ export class EpubExporterApp {
     file: TFile,
     api: NonNullable<ReturnType<typeof readImageApi>>,
     choice: { prompt: string; size: { width: number; height: number } },
-    modal: CoverModal
+    modal: CoverModal,
+    /** The text the dialog was opened with. */
+    offered: string
   ): Promise<void> {
     const port = createCoverPort(this.app);
     let result;
@@ -388,7 +404,9 @@ export class EpubExporterApp {
     // Only now, and only if the user actually changed it: storing a prompt that
     // was generated from the title would put a machine's phrasing into the note
     // and make the next run reuse it instead of re-deriving it.
-    await port.updateFrontmatter(file.path, (block) => setCoverPrompt(block, choice.prompt));
+    if (choice.prompt.trim() !== offered.trim()) {
+      await port.updateFrontmatter(file.path, (block) => setCoverPrompt(block, choice.prompt));
+    }
 
     modal.close();
     new Notice(t("notice.cover.done", result.imagePath));

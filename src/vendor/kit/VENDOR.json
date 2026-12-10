@@ -1,11 +1,11 @@
 {
   "source": "code-kit",
-  "version": "0.115.0",
-  "sha": "dad00b9",
-  "vendored": "text-clip.ts, crc32.ts, filename-template.ts, folder-scope.ts, fold-case.ts, heading-title.ts, i18n.ts, link-resolver.ts, name-order.ts, rel-path.ts, settings.ts, split-list.ts, string-list.ts, run-exclusive.ts, timeout.ts, error-message.ts, fences.ts, html-escape.ts, ensure-dir.ts, is-record.ts, media-registry.ts, sha256.ts, zip.ts, debounce.ts, filename-policy.ts, data-url.ts, cli-contract.ts, theme-registry.ts, theme-css-check.ts, theme-vars.ts, theme-roles.ts, print-profile.ts, css-color.ts, css-rules.ts, regexp-escape.ts, safe-markdown.ts, settings_schema.ts, num.ts",
+  "version": "0.119.0",
+  "sha": "aa0394b",
+  "vendored": "text-clip.ts, crc32.ts, filename-template.ts, folder-scope.ts, fold-case.ts, heading-title.ts, i18n.ts, link-resolver.ts, name-order.ts, rel-path.ts, settings.ts, split-list.ts, string-list.ts, run-exclusive.ts, timeout.ts, error-message.ts, fences.ts, html-escape.ts, ensure-dir.ts, is-record.ts, media-registry.ts, sha256.ts, zip.ts, debounce.ts, filename-policy.ts, data-url.ts, cli-contract.ts, theme-registry.ts, theme-css-check.ts, theme-vars.ts, theme-roles.ts, print-profile.ts, css-color.ts, css-rules.ts, regexp-escape.ts, safe-markdown.ts, settings_schema.ts, num.ts, frontmatter-field.ts, folder-tree.ts, run-state.ts, cooperative-yield.ts, bytes-equal.ts, macrotask-pause.ts",
   "note": "Verbatim snapshot aus festen Git-Refs (CORE-META-22: feste Ref, nicht Arbeitsstand); den Stand nennen `version` und `obsidian_kit_version` samt Einzelpins in `vendored`, die Pins stehen in tools/kit-sync.json. Never hand-edit. Re-vendor via tools/sync-kit.sh. kit-obsidian/ hat eine eigene VENDOR.json.",
-  "obsidian_kit_version": "0.135.0",
-  "obsidian_kit_sha": "38a70b4",
+  "obsidian_kit_version": "0.142.0",
+  "obsidian_kit_sha": "13b618f",
   "obsidian_kit_vendored": "frontmatter.ts, frontmatter-patch.ts, vault-path.ts, mermaid-wait.ts, export-freeze.ts, link-target.ts, filename-sanitizer-source.ts, output-target.ts, shared-settings.ts, folder-hide.ts, code-blocks.ts",
   "license": "AGPL-3.0-or-later"
 }

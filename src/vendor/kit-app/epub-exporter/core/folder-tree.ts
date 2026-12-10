@@ -1,7 +1,8 @@
-// vendored from obsidian-kit@0.135.0, src/apps/epub-exporter/core/folder-tree.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/epub-exporter/core/folder-tree.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { firstHeadingText } from "../../../kit/heading-title";
-import { baseName } from "../../../kit/rel-path";
-import { compareOrderedNames, parseOrderedName, type OrderedName } from "../../../kit/name-order";
+import { buildFolderTree, type FolderTreeNode } from "../../../kit/folder-tree";
+import { buildFmIndex, getField } from "../../../kit/frontmatter-field";
+import { chapterTitleOf } from "./frontmatter";
 
 export interface FolderBookOptions {
   /** Read a number in front of a name as order (and `0` as "hide"); off = plain natural order of the full name. */
@@ -49,126 +50,21 @@ export interface BookTree {
   hiddenCount: number;
 }
 
-interface Dir {
-  name: string;
-  path: string;
-  files: FolderFileInput[];
-  dirs: Map<string, Dir>;
-}
-
-interface Level {
-  intro: PageNode | null;
-  children: BookNode[];
-  hidden: number;
-}
-
-/** One sortable item of a level: a page or a sub-folder, with its name parsed once. */
-interface Entry {
-  name: string;
-  path: string;
-  parsed: OrderedName;
-  node: BookNode;
-}
-
-const FOLDER_NAME = "{{folder_name}}";
-
-function stripMd(name: string): string | null {
-  return /\.md$/i.test(name) ? name.slice(0, -3) : null;
-}
-
-function collectDirs(rootPath: string, files: readonly FolderFileInput[]): Dir {
-  const root: Dir = { name: baseName(rootPath), path: rootPath, files: [], dirs: new Map() };
-  const prefix = rootPath === "" ? "" : `${rootPath}/`;
-  for (const file of files) {
-    if (!file.path.startsWith(prefix) || stripMd(file.path) === null) continue;
-    const segments = file.path.slice(prefix.length).split("/");
-    segments.pop();
-    let dir = root;
-    for (const segment of segments) {
-      let next = dir.dirs.get(segment);
-      if (!next) {
-        next = { name: segment, path: dir.path === "" ? segment : `${dir.path}/${segment}`, files: [], dirs: new Map() };
-        dir.dirs.set(segment, next);
-      }
-      dir = next;
-    }
-    dir.files.push(file);
-  }
-  return root;
-}
-
-function titleOf(name: string, parsed: OrderedName, options: FolderBookOptions): string {
-  return options.numberPrefix ? parsed.title : name;
-}
-
-function compareEntries(a: Entry, b: Entry, options: FolderBookOptions): number {
-  const byName = options.numberPrefix
-    ? compareOrderedNames(a.parsed, b.parsed)
-    : a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
-  if (byName !== 0) return byName;
-  // Same name for a page and a folder, or only the case differs: fall back to the path so the order does not depend on input order.
-  return a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
-}
-
-function buildLevel(dir: Dir, folderTitle: string, options: FolderBookOptions): Level {
-  let hidden = 0;
-  const entries: Entry[] = [];
-
-  for (const file of dir.files) {
-    if (file.excluded) continue;
-    const name = stripMd(baseName(file.path)) ?? "";
-    const parsed = parseOrderedName(name);
-    if (options.numberPrefix && parsed.hidden) {
-      hidden++;
-      continue;
-    }
-    const title = file.chapterTitle ?? (options.titleFromHeading && file.headingTitle ? file.headingTitle : titleOf(name, parsed, options));
-    entries.push({ name, path: file.path, parsed, node: { kind: "page", path: file.path, title } });
-  }
-
-  for (const sub of dir.dirs.values()) {
-    const parsed = parseOrderedName(sub.name);
-    if (options.numberPrefix && parsed.hidden) {
-      hidden++;
-      continue;
-    }
-    const title = titleOf(sub.name, parsed, options);
-    const level = buildLevel(sub, title, options);
-    hidden += level.hidden;
-    // A folder with nothing left to show is not a chapter.
-    if (level.intro === null && level.children.length === 0) continue;
-    entries.push({
-      name: sub.name,
-      path: sub.path,
-      parsed,
-      node: { kind: "chapter", title, folderPath: sub.path, intro: level.intro, children: level.children },
-    });
-  }
-
-  entries.sort((a, b) => compareEntries(a, b, options));
-
-  // The intro is the first page that matches a list entry, in list order, then in sort order.
-  let intro: PageNode | null = null;
-  for (const raw of options.introNames) {
-    const wanted = raw.replaceAll(FOLDER_NAME, folderTitle).toLowerCase();
-    const hit = entries.find((e) => e.node.kind === "page" && titleOf(e.name, e.parsed, options).toLowerCase() === wanted);
-    if (hit) {
-      intro = hit.node as PageNode;
-      break;
-    }
-  }
-
-  const children = entries.map((e) => e.node).filter((n) => n !== intro);
-  return { intro, children, hidden };
+function toNode(node: FolderTreeNode): BookNode {
+  if (node.kind === "page") return node;
+  return { kind: "chapter", title: node.title, folderPath: node.folderPath, intro: node.intro, children: node.children.map(toNode) };
 }
 
 /** Builds the book tree for a folder: every `.md` in `files` under `rootPath`, ordered and titled by the rules of the options.
- *  Folders come from the paths. */
+ *  Folders come from the paths. The rules are the kit's `buildFolderTree` (order by code point, never by the device's locale);
+ *  a group of the kit is a chapter of the book. */
 export function buildBookTree(rootPath: string, files: readonly FolderFileInput[], options: FolderBookOptions): BookTree {
-  const root = collectDirs(rootPath, files);
-  const title = titleOf(root.name, parseOrderedName(root.name), options);
-  const level = buildLevel(root, title, options);
-  return { title, intro: level.intro, children: level.children, hiddenCount: level.hidden };
+  const tree = buildFolderTree(
+    rootPath,
+    files.map((f) => ({ path: f.path, headingTitle: f.headingTitle, frontmatter: { chapter_title: f.chapterTitle, epub_exclude: f.excluded } })),
+    { ...options, fields: { title: ["chapter_title"], exclude: ["epub_exclude"] } }
+  );
+  return { title: tree.title, intro: tree.intro, children: tree.children.map(toNode), hiddenCount: tree.hiddenCount };
 }
 
 /** Reading order: the root intro first, then depth first with a chapter's intro before its children. */
@@ -191,12 +87,10 @@ export function flattenPages(tree: BookTree): PageNode[] {
 
 /** The input for one note: `chapter_title`, `epub_exclude: true` and the first heading of the body (no frontmatter). */
 export function fileInputFromNote(note: { path: string; frontmatter: Record<string, unknown>; body: string }): FolderFileInput {
-  const raw = note.frontmatter["chapter_title"];
-  const chapterTitle = typeof raw === "string" && raw.trim() !== "" ? raw.trim() : null;
   return {
     path: note.path,
-    chapterTitle,
+    chapterTitle: chapterTitleOf(note.frontmatter),
     headingTitle: firstHeadingText(note.body),
-    excluded: note.frontmatter["epub_exclude"] === true,
+    excluded: getField(buildFmIndex(note.frontmatter), ["epub_exclude"]) === true,
   };
 }

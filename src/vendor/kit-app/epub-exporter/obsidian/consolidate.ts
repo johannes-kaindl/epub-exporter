@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/epub-exporter/obsidian/consolidate.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/epub-exporter/obsidian/consolidate.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, TFile, TFolder, normalizePath } from "obsidian";
 import { ensureDir } from "../../../kit/ensure-dir";
 import { errorMessage } from "../../../kit/error-message";
@@ -6,7 +6,7 @@ import { vaultDirStore } from "../../../kit-obsidian/vault-folder";
 import { ConsolidatePlan, ChapterMode, ConsolidateInput, AssetMode, ResolvedImageRef } from "../core/consolidate-plan";
 import { extractImageRefs, rewriteImageRefs } from "../core/image-refs";
 import { parseEmbedSpine } from "../core/spine-parser";
-import { parseBookMetadata, isBookNote, setCoverPath, stripFrontmatter } from "../core/frontmatter";
+import { parseBookMetadata, isBookNote, setCoverPath, stripFrontmatter, chapterTitleOf } from "../core/frontmatter";
 import { resolveLinkTarget } from "../../../kit-obsidian/resolve-link";
 
 export interface ConsolidatePort {
@@ -147,20 +147,13 @@ export async function gatherConsolidateInput(
   const frontmatterBlock = content.slice(0, content.length - body.length).trimEnd();
 
   const spine = parseEmbedSpine(body);
-  const leadingProse = body
-    .split(/\r?\n/)
-    .filter((line) => !/^!\[\[[^\]]+\]\]$/.test(line.trim()))
-    .join("\n")
-    .trim();
-
   const chapters: ResolvedChapter[] = spine.map((entry) => {
     const dest = app.metadataCache.getFirstLinkpathDest(entry.target, bookFile.path);
     if (!(dest instanceof TFile) || dest.extension !== "md") {
       return { sourcePath: null, title: entry.target, imageRefs: [], dest: null };
     }
     const dfm = (app.metadataCache.getFileCache(dest)?.frontmatter ?? {}) as Record<string, unknown>;
-    const ct = dfm["chapter_title"];
-    const title = typeof ct === "string" && ct ? ct : dest.basename;
+    const title = chapterTitleOf(dfm) ?? dest.basename;
     return { sourcePath: dest.path, title, imageRefs: [], dest };
   });
 
@@ -198,7 +191,7 @@ export async function gatherConsolidateInput(
   const input: ConsolidateInput = {
     bookTitle,
     chapters: chapters.map((c) => ({ sourcePath: c.sourcePath, title: c.title, imageRefs: c.imageRefs })),
-    leadingProse,
+    bookBody: body,
     coverPath,
     assetMode,
     existingFolderNames: siblings,

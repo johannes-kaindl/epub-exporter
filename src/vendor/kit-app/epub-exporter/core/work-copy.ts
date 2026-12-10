@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/epub-exporter/core/work-copy.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/epub-exporter/core/work-copy.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { isInFolder } from "../../../kit/folder-scope";
 import { checkRelPath } from "../../../kit/rel-path";
 import { joinVaultPath, normalizeVaultDir } from "../../../kit/vault-path";

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/epub-exporter/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/epub-exporter/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** EPUB Exporter als App im Kit (Welle 42): Notiz, Buch-Notiz (`![[embeds]]` als Kapitelfolge) oder Ordner als EPUB3, mit Seitenleiste, Befehlen am Obsidian-CLI, Konsolidieren, Ordner-Import und Titelbild über `local-image-generator`.
  *  Das Plugin im Repo trägt nur Manifest, `main.ts` (Klasse `extends Plugin`, ruft `mountEpubExporter`), `styles.css` (`EPUB_EXPORTER_CSS` aus `./styles` und die Kit-Bausteine) und Doku.
  *  Kein Export über das Haupt-Barrel; vendort wird `src/apps/epub-exporter/` nach `src/vendor/kit-app/epub-exporter/`. Aufbau: `core/` (rein, node-testbar) und `obsidian/` (Laufzeit); Unbekanntes degradiert `core/dom-to-xhtml`, statt abzubrechen.

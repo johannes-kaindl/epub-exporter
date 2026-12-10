@@ -1,5 +1,6 @@
-// vendored from obsidian-kit@0.135.0, src/apps/epub-exporter/core/spine-parser.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/epub-exporter/core/spine-parser.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { parseLinkTarget } from "../../../kit/link-target";
+import { compareCodePoints, compareOrderedNames } from "../../../kit/name-order";
 
 export interface SpineEntry {
   target: string; // link target inside ![[ ]], without alias/heading
@@ -28,9 +29,8 @@ export function parseEmbedSpine(body: string): SpineEntry[] {
   return entries;
 }
 
-// Folder mode: natural (numeric-aware) filename sort = chapter order.
+// Folder mode: natural (numeric-aware) filename sort = chapter order. By code point, so the order is the same on every device.
 export function sortFolderChapters(filenames: string[]): string[] {
-  return [...filenames].sort((a, b) =>
-    a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" })
-  );
+  const rule = (title: string) => ({ key: [], title, hidden: false });
+  return [...filenames].sort((a, b) => compareOrderedNames(rule(a), rule(b)) || compareCodePoints(a, b));
 }

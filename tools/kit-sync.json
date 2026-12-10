@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.135.0"
+      "ref": "0.142.0"
     },
     "code-kit": {
-      "ref": "0.115.0"
+      "ref": "0.119.0"
     }
   },
   "targets": [
@@ -50,7 +50,20 @@
         "regexp-escape",
         "safe-markdown",
         "settings_schema",
-        "num"
+        "num",
+        "frontmatter-field",
+        "folder-tree",
+        "run-state",
+        "cooperative-yield",
+        "bytes-equal"
+      ]
+    },
+    {
+      "dir": "src/vendor/kit",
+      "source": "code-kit",
+      "from": "src/ts/web",
+      "modules": [
+        "macrotask-pause"
       ]
     },
     {
@@ -126,7 +139,10 @@
         "shared-settings",
         "output-destination-setting",
         "setting-status",
-        "settings-overview"
+        "settings-overview",
+        "export-output",
+        "export-progress",
+        "replace-file-safely"
       ],
       "rewrite": [
         [
@@ -135,6 +151,10 @@
         ],
         [
           "../pure/",
+          "../kit/"
+        ],
+        [
+          "../vendor/code-kit/web/",
           "../kit/"
         ]
       ]

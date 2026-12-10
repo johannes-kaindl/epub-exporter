@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/epub-exporter/core/code-blocks.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/apps/epub-exporter/core/code-blocks.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { codePlaceholder as kitPlaceholder, extractCodeBlocks as kitExtract, parseCodePlaceholder as kitParse, type ExtractedCode } from "../../../kit/pdf/code-blocks";
 import { escapeHtmlAttr, escapeHtmlText } from "../../../kit/html-escape";
 

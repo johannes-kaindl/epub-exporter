@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/obsidian/obsidian-themes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.142.0, src/obsidian/obsidian-themes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { DataAdapter } from "obsidian";
 import { normalizeVaultDir } from "../kit/vault-path";
 import { errorMessage } from "../kit/error-message";
@@ -71,12 +71,16 @@ const JOINING = "\\p{scx=Arabic}\\p{scx=Syriac}\\p{scx=Devanagari}\\p{scx=Bengal
 /** Ein Verbinder (U+200C, U+200D) hinter einem Buchstaben oder Zeichen und vor einem Buchstaben einer solchen Schrift. */
 const SCRIPT_JOINER = new RegExp(`(?<=(?=[\\p{L}\\p{M}])[${JOINING}])[\\u200C\\u200D](?=(?=\\p{L})[${JOINING}])`, "gu");
 
+/** Variantenwähler (Emoji und Text, Ideogramm-Folgen, mongolisch): erlaubt nur unmittelbar hinter einem sichtbaren Zeichen (nicht am Anfang, nicht nach Leerraum oder einem Füllzeichen, nie doppelt). */
+const VARIATION = "\\uFE00-\\uFE0F\\u180B-\\u180D\\u{E0100}-\\u{E01EF}";
+const VARIATION_AFTER_VISIBLE = new RegExp(`(?<=[^\\p{Default_Ignorable_Code_Point}\\s])[${VARIATION}]`, "gu");
+
 /** Ein einzelnes sichtbares Pfad-Segment: nicht leer, nicht nur Leerraum, kein `/` oder `\`, nicht `.`/`..`, höchstens 255 Zeichen, keine Steuerzeichen und keine
- *  unsichtbaren Format- oder Richtungszeichen (`\p{Cf}`: Nullbreite, weiches Trennzeichen, Bidi), mit denen zwei gleich aussehende Namen entstünden. Erlaubt bleibt
+ *  unsichtbaren Format- oder Richtungszeichen (`\p{Cf}`: Nullbreite, weiches Trennzeichen, Bidi) und Füllzeichen (`\p{Default_Ignorable_Code_Point}`: Hangul-Füller U+3164 und U+FFA0, U+034F; dazu das leere Braille-Zeichen U+2800), mit denen zwei gleich aussehende Namen entstünden. Variantenwähler (U+FE0F und Verwandte) bleiben erlaubt, aber nur hinter einem sichtbaren Zeichen. Erlaubt bleibt
  *  U+200D innerhalb eines zusammengesetzten Emoji und U+200C/U+200D zwischen Buchstaben von Schriften, die sie brauchen (persisch, indisch), nie zwischen lateinischen; Flaggen aus Tag-Zeichen (englische oder schottische Flagge) fallen mit weg. */
 export function isThemeName(name: unknown): name is string {
   if (typeof name !== "string" || name.length > MAX_NAME || name.trim() === "") return false;
-  return name !== "." && name !== ".." && !/[/\\\p{Cc}\p{Cf}]/u.test(name.replace(EMOJI_JOINER, "$1").replace(SCRIPT_JOINER, ""));
+  return name !== "." && name !== ".." && !/[/\\\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]/u.test(name.replace(EMOJI_JOINER, "$1").replace(SCRIPT_JOINER, "").replace(VARIATION_AFTER_VISIBLE, ""));
 }
 
 /** Der Themes-Ordner unter `app.vault.configDir`. */
