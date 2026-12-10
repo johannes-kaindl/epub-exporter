@@ -96,7 +96,7 @@ let PORT = 0;
 
 /** Soll-Liste (Nenner der Bilanz). C0 und C1 rahmen die Pruefpunkte (Rest-Stub / Aufraeumprotokoll). */
 const PUNKTE = [
-  "C0", "S1", "S2", "S3", "S6", "S4", "S5", "X1", "R1", "R2", "R3", "E1", "E2", "E3", "T1", "T2", "T3", "F1", "O1", "O2", "O3", "O4", "O5", "A1", "N1", "TH1", "TH2", "TH3", "TH5", "TH4", "C1",
+  "C0", "S1", "S2", "S3", "S6", "S4", "S5", "X1", "R1", "R2", "R3", "E1", "E2", "E3", "T1", "T2", "T3", "F1", "O1", "O2", "O3", "O4", "O5", "A1", "K1", "N1", "TH1", "TH2", "TH3", "TH5", "TH4", "C1",
 ] as const;
 type PunktId = (typeof PUNKTE)[number];
 
@@ -812,6 +812,73 @@ async function thBildrunde(cdp: Cdp, ordner: string): Promise<void> {
 }
 
 /** Notiz-Befehle bei fokussierter eigener Seitenleiste: die aktive Ansicht ist die eigene, die Befehle muessen die Notiz des Hauptbereichs trotzdem finden. */
+const K_DIR = "SmokeKons";
+
+/** Ein Buch mit `![](my%20pic.png)` und Titelbild als Markdown-Link, daneben ein Ordner `kons buch`, dessen `_assets` auf einer
+ *  Platte ohne Gross-/Kleinschreibung dieselbe Datei waere wie die des neuen Ordners `Kons Buch`. */
+async function pruefeKonsolidieren(cdp: Cdp): Promise<string | null> {
+  // 1x1-PNG; die zweite Fassung traegt ein Byte mehr, damit ein Ueberschreiben an der Groesse zu sehen ist.
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  const fremd = Buffer.concat([Buffer.from(png, "base64"), Buffer.from([0])]).toString("base64");
+  await schreibeBinaer(cdp, `${K_DIR}/my pic.png`, png);
+  await schreibeBinaer(cdp, `${K_DIR}/my cover.png`, png);
+  await schreibeBinaer(cdp, `${K_DIR}/kons buch/_assets/my pic.png`, fremd);
+  await schreibeDatei(cdp, `${K_DIR}/Kons A.md`, "# Teil\n\n![](my%20pic.png)\n");
+  await schreibeDatei(cdp, `${K_DIR}/Buch.md`, '---\nepub: true\ntitle: Kons Buch\ncover: "[c](my%20cover.png)"\n---\n\nWidmung.\n\n![[Kons A#Teil]]\nZwischentext.\n![[Gibt es nicht]]\n');
+  const vorher = await cdp.evaluate<{ mode: string; assets: string }>(`
+    const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
+    const s = p.settings;
+    const alt = { mode: s.consolidateChapterMode, assets: s.consolidateAssetMode };
+    s.consolidateChapterMode = "move"; s.consolidateAssetMode = "full";
+    return alt;
+  `);
+  try {
+    await schliesseUeberlagerungen(cdp);
+    await cdp.evaluate(`
+      const f = app.vault.getAbstractFileByPath(${JSON.stringify(`${K_DIR}/Buch.md`)});
+      await app.workspace.getLeaf(false).openFile(f);
+      // Der Metadaten-Cache liest die neue Notiz nachtraeglich.
+      for (let i = 0; i < 50 && !app.metadataCache.getFileCache(f)?.frontmatter?.epub; i++) await new Promise((r) => window.setTimeout(r, 100));
+      app.commands.executeCommandById("epub-exporter:consolidate-book");
+      return true;
+    `);
+    const offen = await erwarte(cdp, `!!document.querySelector(".epub-consolidate-modal button.mod-cta")`, "der Dialog Konsolidieren");
+    if (offen) return offen;
+    await cdp.evaluate(`document.querySelector(".epub-consolidate-modal button.mod-cta").click(); return true;`);
+    // Die Buch-Notiz zieht zuletzt um.
+    const ziel = `${K_DIR}/Kons Buch (2)`;
+    const buch = await warteAufDatei(cdp, `${ziel}/Kons Buch (2).md`).catch(() => null);
+    const stand = await cdp.evaluate<{ dateien: string[]; fremd: number | null }>(`
+      const alle = app.vault.getFiles().map((f) => f.path).filter((p) => p.startsWith(${JSON.stringify(`${K_DIR}/`)})).sort();
+      const alt = app.vault.getAbstractFileByPath(${JSON.stringify(`${K_DIR}/kons buch/_assets/my pic.png`)});
+      return { dateien: alle, fremd: alt ? (await app.vault.adapter.readBinary(alt.path)).byteLength : null };
+    `);
+    if (buch === null) return `keine Buch-Notiz unter ${ziel}; Dateien: ${JSON.stringify(stand.dateien)}`;
+    await warteMs(1000);
+    const text = (await leseDatei(cdp, `${ziel}/Kons Buch (2).md`)) ?? "";
+    const kapitel = (await leseDatei(cdp, `${ziel}/01 - Kons A.md`)) ?? "";
+    const fehler: string[] = [];
+    for (const bild of ["my pic.png", "my cover.png"]) {
+      if (!stand.dateien.includes(`${ziel}/_assets/${bild}`)) fehler.push(`_assets/${bild} fehlt`);
+    }
+    if (!kapitel.includes("_assets/my")) fehler.push(`Bildverweis im Kapitel nicht umgeschrieben: ${JSON.stringify(kapitel)}`);
+    for (const zeile of ["Widmung.", "![[01 - Kons A#Teil]]\nZwischentext.\n![[Gibt es nicht]]"]) {
+      if (!text.includes(zeile)) fehler.push(`in der Buch-Notiz fehlt ${JSON.stringify(zeile)}`);
+    }
+    if (stand.fremd !== Buffer.from(fremd, "base64").length) fehler.push(`die Datei im Ordner "kons buch" hat sich geaendert (${stand.fremd} Bytes)`);
+    return fehler.length ? `${fehler.join("; ")}. Buch: ${JSON.stringify(text)}; Dateien: ${JSON.stringify(stand.dateien)}` : null;
+  } finally {
+    await cdp.evaluate(`
+      const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
+      const s = p.settings;
+      s.consolidateChapterMode = ${JSON.stringify(vorher.mode)}; s.consolidateAssetMode = ${JSON.stringify(vorher.assets)};
+      return true;
+    `);
+    await schliesseUeberlagerungen(cdp);
+    await inDenPapierkorb(cdp, [K_DIR]);
+  }
+}
+
 async function pruefeBefehleBeiSeitenleiste(cdp: Cdp): Promise<string | null> {
   await oeffnePanel(cdp);
   if (!(await openExisting(cdp, BOOK, "source"))) return `Notiz ${BOOK} liess sich nicht oeffnen`;
@@ -1765,6 +1832,7 @@ const PRUEFPUNKTE: Pruefpunkt[] = [
       return null;
     },
   },
+  { id: "K1", was: "Konsolidieren (move, alle Bilder): prozentkodierte Bildpfade landen in _assets; Abschnitt, Zwischentext und tote Einbettung bleiben; ein Ordner, der sich nur in der Schreibweise unterscheidet, bleibt unberuehrt", pruefe: pruefeKonsolidieren },
   { id: "N1", was: "Notiz-Befehle bei fokussierter eigener Seitenleiste: die Notiz wird gefunden, consolidate-book bleibt verfuegbar", pruefe: pruefeBefehleBeiSeitenleiste },
   { id: "TH1", was: "Theme-Datei per Notiz-Eigenschaft: woertliche Werte hell und dunkel in book.css, eigenes CSS dahinter", pruefe: pruefeThemeDatei },
   { id: "TH2", was: "Aktives Theme: laufende Variante aus dem Fenster in book.css, die andere gemeldet", pruefe: pruefeThemeAktiv },

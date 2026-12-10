@@ -95,6 +95,7 @@ Die Gegenproben (Mutation am Plugin, Bau, Lauf, Rückbau und Abschlusslauf) sind
 
 | # | Prüfpunkt | Warum er existiert |
 |---|---|---|
+| **K1** | Konsolidieren (verschieben, alle Bilder): `![](my%20pic.png)` und ein Titelbild als Markdown-Link landen in `_assets`; Abschnitts-Einbettung, Zwischentext und tote Einbettung bleiben an ihrem Platz; ein Ordner, der sich nur in Groß- und Kleinschreibung unterscheidet, bleibt unberührt (braucht den vendorten Stand ab Welle 45) | Die Planung ist rein getestet; ob Obsidians Vault zwei Schreibweisen als einen Ordner behandelt und die Bilder wirklich ankommen, zeigt nur der echte Vault. Am Stand obsidian-kit 0.135.0 rot: die Kapitel landeten im vorhandenen Ordner |
 | **N1** | Bei fokussierter eigener Seitenleiste (aktive Ansicht `epub-exporter-hub`) liefert `getActiveFile` die Notiz des Hauptbereichs, und „consolidate-book“ bleibt verfügbar | Ein Befehl, der die aktive Ansicht befragt, verschwindet, sobald die eigene Ansicht den Fokus hat |
 | **TH1** | Eine Theme-Datei im Themen-Ordner, gewählt über die Notiz-Eigenschaft `book-theme`: `book.css` trägt die wörtlichen Werte hell und dunkel, dahinter das eigene CSS | Die Kette Eigenschaft → Datei → Werte läuft nur gegen den echten Adapter und den Metadaten-Cache |
 | **TH2** | Das aktive Obsidian-Theme (Einstellung `obsidian`): die laufende Variante kommt mit berechneten Farben aus dem Fenster ins Buch, die andere wird gemeldet | Die Auswertung am Fenster gibt es in keinem Fake-DOM |
