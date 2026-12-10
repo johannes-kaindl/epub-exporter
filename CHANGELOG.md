@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [0.14.0] — 2026-12-10
+
 ### Added
 
 - Exports with more than one chapter show their progress, with a **Cancel** button.
