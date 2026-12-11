@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [0.15.0] — 2026-12-11
+
 ### Added
 
 - Mermaid diagrams are exported as pictures. A diagram that cannot be drawn stays in the book as code.
