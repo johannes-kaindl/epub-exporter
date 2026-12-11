@@ -101,6 +101,8 @@ The plugin adds commands to Obsidian's command line interface (it has to be swit
 | `epub-exporter:chapters` | `path=`, `file=` or `folder=`; none means the active note | Reads: the chapters an export would have, and embeds without a target |
 | `epub-exporter:export` | exactly one of `path=`, `file=`, `folder=`; `dry-run` | Writes the EPUB to the **Output destination** of the settings |
 | `epub-exporter:insert-frontmatter` | exactly one of `path=`, `file=`; `dry-run` | Adds the missing book fields to one note; existing fields stay as they are |
+| `epub-exporter:consolidate` | exactly one of `path=`, `file=` (a book note); `dry-run` | Copies the book note and its chapters into a new folder beside it; the originals stay |
+| `epub-exporter:consolidate-move` | like `consolidate`, plus `overwrite` | The same, but moves the notes; without `overwrite` it only shows what it would do |
 
 `path=` is an exact path from the vault root, `file=` is resolved like a wikilink, `folder=` names a folder below the root (the whole vault is not one book). `dry-run` writes nothing and names the file the real call would write.
 
@@ -172,7 +174,7 @@ The two consolidate settings are only the **default** in the dialog — it lets 
 
 The EPUB is built entirely inside the plugin, without an EPUB or ZIP library: a minimal, uncompressed ZIP writer puts `mimetype` first (as the specification demands), followed by the container, the OPF package and the navigation document. That is why the export also works on mobile and needs no network connection.
 
-Each chapter is rendered by Obsidian and then translated from the DOM into XHTML. Whatever EPUB does not know is degraded to the closest element rather than dropped — a notice reports how many elements that affected. Code blocks are swapped for placeholders before rendering and put back unchanged afterwards, so no syntax highlighting ends up in the book. Images from the vault are stored once each with the media type read from their content (PNG, JPEG, GIF, SVG, WebP), and a chart drawn on a canvas becomes a picture; remote pictures are not downloaded; links to notes within the same book become internal jump targets, links pointing outside become plain text.
+Each chapter is rendered by Obsidian and then translated from the DOM into XHTML. Whatever EPUB does not know is degraded to the closest element rather than dropped — a notice reports how many elements that affected. Code blocks are swapped for placeholders before rendering and put back unchanged afterwards, so no syntax highlighting ends up in the book; a Mermaid block goes in as a picture of the diagram (one that cannot be drawn stays as code). Images from the vault are stored once each with the media type read from their content (PNG, JPEG, GIF, SVG, WebP), and a chart drawn on a canvas becomes a picture; remote pictures are not downloaded; links to notes within the same book become internal jump targets, links pointing outside become plain text.
 
 ## Documentation
 

@@ -79,6 +79,7 @@ import {
   rechtsklickMenue,
   requireVisible,
   schliesseDialog,
+  schliesseEinstellungen,
   type MenueEintrag,
 } from "../../tools/obsidian-cdp/cdp.js";
 import { createBilanz, parseArgs, runDriver, Vorbedingung } from "../../tools/obsidian-cdp/bilanz.js";
@@ -786,14 +787,15 @@ async function thBildrunde(cdp: Cdp, ordner: string): Promise<void> {
   const paar = async (c: Cdp, art: string): Promise<void> => {
     for (const [name, schema] of [["hell", "moonstone"], ["dunkel", "obsidian"]] as const) {
       const klasse = schema === "obsidian" ? "theme-dark" : "theme-light";
-      await c.evaluate(`app.setting.close(); app.changeTheme(${JSON.stringify(schema)}); await new Promise((r) => setTimeout(r, 600)); return true;`);
+      await schliesseEinstellungen(c);
+      await c.evaluate(`app.changeTheme(${JSON.stringify(schema)}); await new Promise((r) => setTimeout(r, 600)); return true;`);
       await requireUntil(c, `document.body.classList.contains(${JSON.stringify(klasse)})`, `Modus ${name} griff nicht`);
       await thOeffneTab(c);
       const imTab = await c.evaluate<boolean>(`return ${TH_TAB}.ownerDocument.body.classList.contains(${JSON.stringify(klasse)});`);
       if (!imTab) throw new Error(`Einstellungs-Fenster traegt ${klasse} nicht (${art})`);
       await thBild(c, join(ordner, `einstellungen-${art}-${name}.png`));
     }
-    await c.evaluate(`app.setting.close(); return true;`);
+    await schliesseEinstellungen(c);
   };
   await thInstalliere(cdp);
   await thEinstellungen(cdp, { theme: `obsidian:${TH_THEME}`, themesFolder: "", customCss: "" });

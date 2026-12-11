@@ -99,6 +99,8 @@ Das Plugin ergänzt Befehle an Obsidians Kommandozeile (sie muss in Obsidians al
 | `epub-exporter:chapters` | `path=`, `file=` oder `folder=`; ohne Angabe die aktive Notiz | Liest: die Kapitel, die ein Export hätte, und Einbettungen ohne Ziel |
 | `epub-exporter:export` | genau eines von `path=`, `file=`, `folder=`; `dry-run` | Schreibt das EPUB an das **Ausgabeziel** der Einstellungen |
 | `epub-exporter:insert-frontmatter` | genau eines von `path=`, `file=`; `dry-run` | Ergänzt die fehlenden Buch-Felder einer Notiz; vorhandene Felder bleiben |
+| `epub-exporter:consolidate` | genau eines von `path=`, `file=` (eine Buch-Notiz); `dry-run` | Kopiert die Buch-Notiz und ihre Kapitel in einen neuen Ordner daneben; die Originale bleiben |
+| `epub-exporter:consolidate-move` | wie `consolidate`, dazu `overwrite` | Dasselbe, aber verschiebt die Notizen; ohne `overwrite` zeigt es nur, was es täte |
 
 `path=` ist der genaue Pfad ab der Vault-Wurzel, `file=` wird wie ein Wikilink aufgelöst, `folder=` nennt einen Ordner unterhalb der Wurzel (der ganze Vault ist kein Buch). `dry-run` schreibt nichts und nennt die Datei, die der echte Aufruf schriebe.
 
@@ -170,7 +172,7 @@ Die beiden Konsolidieren-Einstellungen sind nur der **Vorschlag** im Dialog — 
 
 Das EPUB wird vollständig im Plugin gebaut, ohne EPUB- oder ZIP-Bibliothek: ein minimaler, unkomprimierter ZIP-Writer schreibt `mimetype` zuerst (wie die Spezifikation es verlangt), darauf Container, OPF-Paket und Navigations-Dokument. Deshalb läuft der Export auch auf Mobile und braucht keine Netzwerkverbindung.
 
-Jedes Kapitel wird von Obsidian gerendert und dann aus dem DOM nach XHTML übersetzt. Was EPUB nicht kennt, wird auf das nächstliegende Element heruntergebrochen statt weggelassen — wie viele Elemente das betraf, meldet eine Notiz nach dem Export. Code-Blöcke werden vor dem Rendern gegen Platzhalter getauscht und danach unverändert wieder eingesetzt, damit kein Syntax-Highlighting im Buch landet. Bilder aus dem Vault werden je einmal abgelegt, mit dem aus dem Inhalt gelesenen Medientyp (PNG, JPEG, GIF, SVG, WebP), und ein auf ein Canvas gezeichnetes Diagramm wird zum Bild; Bilder aus dem Netz werden nicht heruntergeladen; Links auf Notizen innerhalb desselben Buchs werden zu internen Sprungzielen, Links nach außen zu einfachem Text.
+Jedes Kapitel wird von Obsidian gerendert und dann aus dem DOM nach XHTML übersetzt. Was EPUB nicht kennt, wird auf das nächstliegende Element heruntergebrochen statt weggelassen — wie viele Elemente das betraf, meldet eine Notiz nach dem Export. Code-Blöcke werden vor dem Rendern gegen Platzhalter getauscht und danach unverändert wieder eingesetzt, damit kein Syntax-Highlighting im Buch landet; ein Mermaid-Block geht als Bild des Diagramms ins Buch (lässt er sich nicht zeichnen, bleibt er Code). Bilder aus dem Vault werden je einmal abgelegt, mit dem aus dem Inhalt gelesenen Medientyp (PNG, JPEG, GIF, SVG, WebP), und ein auf ein Canvas gezeichnetes Diagramm wird zum Bild; Bilder aus dem Netz werden nicht heruntergeladen; Links auf Notizen innerhalb desselben Buchs werden zu internen Sprungzielen, Links nach außen zu einfachem Text.
 
 ## Dokumentation
 
