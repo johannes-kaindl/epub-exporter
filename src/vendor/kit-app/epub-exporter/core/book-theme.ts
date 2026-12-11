@@ -1,6 +1,7 @@
-// vendored from obsidian-kit@0.142.0, src/apps/epub-exporter/core/book-theme.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/epub-exporter/core/book-theme.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { themeRoleValues, isSafeThemeValue, type ThemeRole, type ThemeValues, type ThemeVariant } from "../../../kit/theme-roles";
 import { DEFAULT_BOOK_CSS } from "./epub-builder";
+import { withGenericFamily } from "../../../kit/font-fallback";
 
 /** Das Buch-CSS mit den Werten eines Themes (Theme-Quelle, Runde C): die eingebauten Regeln, dahinter die Werte **wörtlich** (E-Reader können `var()` oft nicht, E7: nie
  *  rohes Theme-CSS), dahinter das eigene CSS der Einstellung. Hell gilt immer, dunkel steht in `prefers-color-scheme: dark`. Was nur die helle Seite setzt, nimmt der
@@ -43,14 +44,10 @@ function colorRules(r: Roles, taken: Roles): string[] {
   ].filter((line) => line !== "");
 }
 
-/** Endet eine Schriftliste schon in einer allgemeinen Familie? Dann hängt kein Rückfall daran. */
-const ENDS_GENERIC = /(?:^|,)\s*(?:serif|sans-serif|monospace|cursive|fantasy|system-ui)\s*$/;
-const withFallback = (list: string, generic: string): string => (ENDS_GENERIC.test(list) ? list : `${list}, ${generic}`);
-
 function fontRules(r: Roles): string[] {
   return [
-    rule("body", [r.fontText !== undefined && `font-family: ${withFallback(r.fontText, "serif")}`]),
-    rule("pre, code", [r.fontMonospace !== undefined && `font-family: ${withFallback(r.fontMonospace, "monospace")}`]),
+    rule("body", [r.fontText !== undefined && `font-family: ${withGenericFamily(r.fontText, "serif")}`]),
+    rule("pre, code", [r.fontMonospace !== undefined && `font-family: ${withGenericFamily(r.fontMonospace, "monospace")}`]),
   ].filter((line) => line !== "");
 }
 

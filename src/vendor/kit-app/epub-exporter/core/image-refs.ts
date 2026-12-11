@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.142.0, src/apps/epub-exporter/core/image-refs.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/epub-exporter/core/image-refs.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 const IMAGE_EXT = /\.(png|jpe?g|gif|svg|webp|bmp|avif)$/i;
 
 // Inner ref of an image wikilink embed: strip alias/heading, keep the path.

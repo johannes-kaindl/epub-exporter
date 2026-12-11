@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.142.0, src/apps/epub-exporter/obsidian/export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/epub-exporter/obsidian/export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The export as a function with a result: the surface (main.ts) says its notices from the result, the CLI (cli.ts) builds its
 // answer from it. Nothing here shows a notice. (The share destination hands over through the kit, which asks and reports itself.)
 import { normalizePath, type App } from "obsidian";

@@ -1,6 +1,7 @@
-// vendored from obsidian-kit@0.142.0, src/apps/epub-exporter/obsidian/cover.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/epub-exporter/obsidian/cover.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, base64ToArrayBuffer, normalizePath } from "obsidian";
 import { setCoverPath } from "../core/frontmatter";
+import { detectEol } from "../../../kit/text-window";
 import { splitFrontmatter } from "../../../kit/frontmatter";
 import { firstFreeName } from "../../../kit/filename-policy";
 import { ensureImageApiReady, type ImageApi, type ImageApiFailure } from "../core/image-api";
@@ -100,7 +101,7 @@ export function createCoverPort(app: App): CoverPort {
         // flow — but if it ever did, inventing a block here would be a surprise.
         if (!head) return content;
         // The seam takes the line ending of the note: a hard-coded "\n" would leave one LF between a CRLF block and a CRLF body.
-        const eol = head.includes("\r\n") ? "\r\n" : "\n";
+        const eol = detectEol(head);
         return fn(head.trimEnd()) + eol + body;
       });
     },

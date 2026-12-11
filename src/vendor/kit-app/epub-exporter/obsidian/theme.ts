@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.142.0, src/apps/epub-exporter/obsidian/theme.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/epub-exporter/obsidian/theme.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App } from "obsidian";
 import { readExportTheme, type ExportTheme } from "../../../kit-obsidian/theme-export";
 import { ThemeSourceStore } from "../../../kit-obsidian/theme-source-store";

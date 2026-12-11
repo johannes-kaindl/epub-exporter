@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.142.0, src/apps/epub-exporter/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/epub-exporter/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`epub-exporter:<name>`), under the contract of the kit (`cli-actions`).
 // Each action translates parameters into the call the surface makes and the result into an answer; the work itself is in
 // `export.ts`, `book-frontmatter.ts` and `sidebar-bridge.ts`. The answers are English and do not go through the plugin's i18n.
@@ -16,6 +16,9 @@ import {
 import { toFolderBookOptions, type EpubExporterSettings, type OutputDestination } from "./settings";
 import { outputTarget } from "./output";
 import { resolveFolderSource } from "./sidebar-bridge";
+import { prepareConsolidate, runPreparedConsolidate, type PreparedConsolidate } from "./consolidate";
+import { isBookNote } from "../core/frontmatter";
+import type { ChapterMode } from "../core/consolidate-plan";
 
 const DESTINATION_NAMES: Record<OutputDestination, string> = {
   besideNote: "beside-note",
@@ -39,6 +42,7 @@ export function cliState(app: App, s: EpubExporterSettings): Record<string, unkn
     consolidate_chapter_mode: cliStateText(s.consolidateChapterMode),
     consolidate_asset_mode: cliStateText(s.consolidateAssetMode),
     theme: cliStateText(s.theme),
+    consolidate_target: "a new folder beside the book note, named after the book",
     themes_folder: cliStateText(s.themesFolder),
     custom_css: s.customCss.trim() !== "",
   };
@@ -185,6 +189,64 @@ function frontmatterOutcome(path: string, result: InsertFrontmatterResult, previ
   };
 }
 
+async function preparedConsolidate(app: App, settings: EpubExporterSettings, call: CliCall): Promise<{ note: string; prepared: PreparedConsolidate }> {
+  const file = cliTargetNote(call);
+  if (!isBookNote(app.metadataCache.getFileCache(file)?.frontmatter)) {
+    throw new CliActionError("refused", `${file.path} is not a book note`, 'A book note has "epub: true" in its frontmatter.');
+  }
+  return { note: file.path, prepared: await prepareConsolidate(app, file, settings.consolidateAssetMode, settings.defaultLanguage) };
+}
+
+/** How many other notes link to a note a move takes away: Obsidian rewrites those links. Counted before anything moves. */
+function linkingNotes(app: App, note: string, { plan }: PreparedConsolidate): number {
+  const moved = new Set([note, ...plan.chapters.map((c) => c.sourcePath)]);
+  return Object.entries(app.metadataCache.resolvedLinks ?? {})
+    .filter(([from, to]) => !moved.has(from) && Object.keys(to).some((path) => moved.has(path))).length;
+}
+
+/** The answer of both consolidate actions, planned (`done` false) or done. `linkedFrom` is given for a move only. */
+function consolidateOutcome(note: string, { plan, folderPath }: PreparedConsolidate, mode: ChapterMode, done: boolean, linkedFrom: number | null): CliOutcome {
+  const chapters = plan.chapters.map((c) => ({ from: c.sourcePath, to: `${folderPath}/${c.targetName}` }));
+  const verb = mode === "move" ? (done ? "Moved" : "Would move") : (done ? "Copied" : "Would copy");
+  return {
+    summary: `${verb} the book ${note} into ${folderPath} (${plural(chapters.length, "chapter")}).`,
+    details: [
+      ...chapters.map((c) => `${c.from} -> ${c.to}`),
+      ...(plan.skipped > 0 ? [`missing: ${plural(plan.skipped, "embed")} without a note, left as written`] : []),
+    ],
+    effect: mode === "move" ? "changed" : "created",
+    paths: [`${folderPath}/${plan.bookNoteName}`, ...chapters.map((c) => c.to), ...plan.assets.map((a) => `${folderPath}/${a.targetName}`)],
+    data: { note, folder: folderPath, chapters, missing_count: plan.skipped, ...(linkedFrom === null ? {} : { linked_from: linkedFrom }) },
+  };
+}
+
+function consolidateAction(settings: () => EpubExporterSettings, mode: ChapterMode): CliAction {
+  const preview = async (call: CliCall): Promise<CliOutcome> => {
+    const { note, prepared } = await preparedConsolidate(call.app, settings(), call);
+    return consolidateOutcome(note, prepared, mode, false, mode === "move" ? linkingNotes(call.app, note, prepared) : null);
+  };
+  return {
+    name: mode === "move" ? "consolidate-move" : "consolidate",
+    description: mode === "move"
+      ? "Move a book note and its chapter notes into a new folder beside it, the chapters renamed in reading order; images are copied as the settings say. "
+        + "The book note is rewritten, and Obsidian updates links to the moved notes as its own setting says (data.linked_from counts the other notes that link to them)."
+      : "Copy a book note and its chapter notes into a new folder beside it, the chapters renamed in reading order; images are copied as the settings say. The originals stay.",
+    writes: true,
+    dryRun: true,
+    ...(mode === "move" ? { confirm: "overwrite" as const } : {}),
+    scope: ["path", "file"],
+    writesTo: { description: "A new folder beside the book note, named after the book.", state: "consolidate_target" },
+    preview,
+    run: async (call) => {
+      const { note, prepared } = await preparedConsolidate(call.app, settings(), call);
+      const linkedFrom = mode === "move" ? linkingNotes(call.app, note, prepared) : null;
+      const result = await runPreparedConsolidate(call.app, prepared, mode);
+      if (result.errors.length > 0) throw new Error(`${plural(result.errors.length, "problem")} in ${result.folderPath}: ${result.errors.join("; ")}`);
+      return consolidateOutcome(note, prepared, mode, true, linkedFrom);
+    },
+  };
+}
+
 /** The actions of this plugin. `current` is read once per call; `ports` exists so that a test can draw without a window. */
 export function epubCliActions(current: () => EpubExporterSettings, ports: (app: App) => ExportPorts = createExportPorts): CliAction[] {
   // A call works on one reading of the settings: a destination changed while the chapters are drawn does not redirect the run.
@@ -226,5 +288,7 @@ export function epubCliActions(current: () => EpubExporterSettings, ports: (app:
         return frontmatterOutcome(file.path, await insertBookFrontmatter(call.app, file), false);
       },
     },
+    consolidateAction(settings, "copy"),
+    consolidateAction(settings, "move"),
   ];
 }

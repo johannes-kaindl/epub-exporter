@@ -1,8 +1,10 @@
-// vendored from obsidian-kit@0.142.0, src/apps/epub-exporter/core/consolidate-plan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/epub-exporter/core/consolidate-plan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { sanitizeBase } from "./output-path";
 import { baseName } from "../../../kit/rel-path";
 import { foldCase } from "../../../kit/fold-case";
 import { matchEmbedLine } from "./spine-parser";
+import { listAllFences } from "../../../kit/fences";
+import { findInlineCodeSpans } from "../../../kit/code-spans";
 
 function splitExt(name: string): [string, string] {
   const dot = name.lastIndexOf(".");
@@ -49,6 +51,25 @@ export interface ConsolidateInput {
   coverPath: string | null;
   assetMode: AssetMode;
   existingFolderNames: string[];
+  /** The folder the new book folder goes into ("" = vault root). */
+  parentDir?: string;
+  /** Basenames (without `.md`) of the notes the vault holds. A chapter file of the same name is linked by its full path. */
+  takenNoteNames?: string[];
+  /** Wikilinks in the book note outside the chapter lines that point at a chapter: the path as written, and the note it means. */
+  proseLinks?: ProseLink[];
+}
+export interface ProseLink {
+  target: string;
+  sourcePath: string;
+}
+/** What the book body is built from once it is known which chapters arrived. */
+export interface BookRewrite {
+  body: string;
+  /** One entry per chapter line of the body, in order; `null` for a line without a note. */
+  lineSources: Array<string | null>;
+  /** Source path of a chapter to the link text of its new file. */
+  linkNames: Record<string, string>;
+  proseLinks: ProseLink[];
 }
 export interface AssetCopy {
   sourcePath: string;
@@ -69,11 +90,13 @@ export interface ConsolidatePlan {
    *  the link syntax belongs to whoever writes it into a note. */
   coverTarget: string | null;
   skipped: number;
+  /** `bookNoteBody` is the body for a copy in which every chapter arrived; the executor builds the real one from this. */
+  rewrite?: BookRewrite;
 }
 
 // Compared case-folded: on a case-insensitive disk (macOS, Windows) "garden" and "Garden" are one folder, and the copied
 // `_assets` would overwrite the files already in it.
-function uniqueFolderName(base: string, existing: string[]): string {
+function uniqueName(base: string, existing: string[]): string {
   const taken = new Set(existing.map((name) => foldCase(name)));
   if (!taken.has(foldCase(base))) return base;
   for (let n = 2; ; n++) {
@@ -84,21 +107,61 @@ function uniqueFolderName(base: string, existing: string[]): string {
 
 /** The path inside `![[…]]`, up to a section, block or alias. */
 const EMBED_PATH = /!\[\[[^\]#|^]*/;
+/** The path of any wikilink or embed; each match ends before the next `[`, so the search stays linear. */
+const LINK_PATH = /\[\[([^[\]\n#|^]+)/g;
 
-/** The book note as it was, with the path of each chapter line pointed at the chapter's new file. Dead embeds, section and
- *  alias suffixes and the text between the lines stay where they are. */
-function rewriteBookBody(body: string, targets: ReadonlyArray<string | null>): string {
-  let chapter = 0;
-  const lines = body.split(/\r?\n/).map((line) => {
-    if (matchEmbedLine(line) === null) return line;
-    const target = targets[chapter++];
-    return target ? line.replace(EMBED_PATH, () => `![[${target.replace(/\.md$/i, "")}`) : line;
+const withoutMd = (path: string): string => path.replace(/\.md$/i, "");
+
+/** The paths of the wikilinks outside the chapter lines and outside code, each with where it stands. */
+function proseMatches(body: string): Array<{ line: number; at: number; length: number; target: string }> {
+  const inFence = new Set<number>();
+  for (const f of listAllFences(body)) for (let i = f.openLine; i <= f.closeLine; i++) inFence.add(i);
+  const out: Array<{ line: number; at: number; length: number; target: string }> = [];
+  body.split(/\r?\n/).forEach((line, i) => {
+    if (inFence.has(i) || matchEmbedLine(line) !== null) return;
+    const code = findInlineCodeSpans(line);
+    for (const m of line.matchAll(LINK_PATH)) {
+      if (code.some((c) => m.index >= c.start && m.index < c.end)) continue;
+      out.push({ line: i, at: m.index + 2, length: (m[1] ?? "").length, target: m[1] ?? "" });
+    }
   });
-  return lines.join("\n").replace(/^(?:[ \t]*\n)+/, "").trimEnd();
+  return out;
+}
+
+/** The link paths a book note names outside its chapter lines (code left out), once each. */
+export function proseLinkTargets(body: string): string[] {
+  return [...new Set(proseMatches(body).map((m) => m.target))];
+}
+
+/** The book note as it was, with each chapter line pointed at the chapter's new file. Dead embeds, section and alias suffixes and
+ *  the text between the lines stay where they are. A chapter in `failed` did not arrive: its line names the old note by its full
+ *  path, which still holds. In a move, the links in the running text follow their chapter too (the new text is written over the one
+ *  Obsidian updated on the rename). Markdown links `[…](…)` in the running text are not followed. */
+export function consolidatedBookBody(rewrite: BookRewrite, opts: { mode: ChapterMode; failed: ReadonlySet<string> }): string {
+  const lines = rewrite.body.split(/\r?\n/);
+  if (opts.mode === "move") {
+    const bySpelling = new Map(rewrite.proseLinks.map((l) => [l.target, l.sourcePath]));
+    // From the back, so that the positions found earlier in the same line stay true.
+    for (const m of proseMatches(rewrite.body).reverse()) {
+      const source = bySpelling.get(m.target);
+      const name = source === undefined || opts.failed.has(source) ? undefined : rewrite.linkNames[source];
+      const line = lines[m.line];
+      if (name !== undefined && line !== undefined) lines[m.line] = line.slice(0, m.at) + name + line.slice(m.at + m.length);
+    }
+  }
+  let chapter = 0;
+  const out = lines.map((line) => {
+    if (matchEmbedLine(line) === null) return line;
+    const source = rewrite.lineSources[chapter++];
+    if (!source) return line;
+    const target = opts.failed.has(source) ? withoutMd(source) : rewrite.linkNames[source];
+    return target === undefined ? line : line.replace(EMBED_PATH, () => `![[${target}`);
+  });
+  return out.join("\n").replace(/^(?:[ \t]*\n)+/, "").trimEnd();
 }
 
 export function buildConsolidatePlan(input: ConsolidateInput): ConsolidatePlan {
-  const folderName = uniqueFolderName(sanitizeBase(input.bookTitle), input.existingFolderNames);
+  const folderName = uniqueName(sanitizeBase(input.bookTitle), input.existingFolderNames);
 
   const found = input.chapters.filter(
     (c): c is ConsolidateChapterInput & { sourcePath: string } => c.sourcePath !== null
@@ -117,11 +180,21 @@ export function buildConsolidatePlan(input: ConsolidateInput): ConsolidatePlan {
     };
   });
 
-  const targetBySource = new Map(chapters.map((c) => [c.sourcePath, c.targetName]));
-  const bookNoteBody = rewriteBookBody(
-    input.bookBody,
-    input.chapters.map((c) => (c.sourcePath === null ? null : targetBySource.get(c.sourcePath) ?? null))
-  );
+  // A bare link is enough while no other note carries the name (two books with a "01 - Preface" would otherwise share it).
+  const taken = new Set((input.takenNoteNames ?? []).map((name) => foldCase(name)));
+  const folderPath = input.parentDir ? `${input.parentDir}/${folderName}` : folderName;
+  const rewrite: BookRewrite = {
+    body: input.bookBody,
+    lineSources: input.chapters.map((c) => c.sourcePath),
+    linkNames: Object.fromEntries(chapters.map((c) => {
+      const name = withoutMd(c.targetName);
+      return [c.sourcePath, taken.has(foldCase(name)) ? `${folderPath}/${name}` : name];
+    })),
+    proseLinks: input.proseLinks ?? [],
+  };
+  const bookNoteBody = consolidatedBookBody(rewrite, { mode: "copy", failed: new Set() });
+  // The book note is written after the chapters: a title like "01 - Foo" must not take the file of chapter "Foo".
+  const bookNoteName = `${uniqueName(folderName, chapters.map((c) => withoutMd(c.targetName)))}.md`;
 
   const assetState: AssetPlanState = { assets: [], bySource: new Map(), usedNames: new Set() };
   let coverTarget: string | null = null;
@@ -145,11 +218,12 @@ export function buildConsolidatePlan(input: ConsolidateInput): ConsolidatePlan {
 
   return {
     folderName,
-    bookNoteName: `${folderName}.md`,
+    bookNoteName,
     bookNoteBody,
     chapters,
     assets: assetState.assets,
     coverTarget,
     skipped,
+    rewrite,
   };
 }

@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.142.0"
+      "ref": "0.149.0"
     },
     "code-kit": {
-      "ref": "0.119.0"
+      "ref": "0.123.0"
     }
   },
   "targets": [
@@ -55,7 +55,11 @@
         "folder-tree",
         "run-state",
         "cooperative-yield",
-        "bytes-equal"
+        "bytes-equal",
+        "bytes-hex",
+        "text-window",
+        "code-spans",
+        "svg-size"
       ]
     },
     {
@@ -63,7 +67,14 @@
       "source": "code-kit",
       "from": "src/ts/web",
       "modules": [
-        "macrotask-pause"
+        "macrotask-pause",
+        "svg-guard"
+      ],
+      "rewrite": [
+        [
+          "../pure/",
+          "./"
+        ]
       ]
     },
     {
@@ -80,7 +91,8 @@
         "filename-sanitizer-source",
         "output-target",
         "shared-settings",
-        "folder-hide"
+        "folder-hide",
+        "font-fallback"
       ],
       "rewrite": [
         [
@@ -142,7 +154,10 @@
         "settings-overview",
         "export-output",
         "export-progress",
-        "replace-file-safely"
+        "replace-file-safely",
+        "mermaid-svg",
+        "rasterize-svg",
+        "raster-canvas"
       ],
       "rewrite": [
         [
@@ -246,7 +261,8 @@
         "sidebar-bridge",
         "sidebar-render",
         "work-copy",
-        "theme"
+        "theme",
+        "mermaid-png"
       ],
       "rewrite": [
         [

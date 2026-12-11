@@ -1,13 +1,17 @@
-// vendored from obsidian-kit@0.142.0, src/apps/epub-exporter/obsidian/consolidate.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/epub-exporter/obsidian/consolidate.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, TFile, TFolder, normalizePath } from "obsidian";
 import { ensureDir } from "../../../kit/ensure-dir";
 import { errorMessage } from "../../../kit/error-message";
 import { vaultDirStore } from "../../../kit-obsidian/vault-folder";
-import { ConsolidatePlan, ChapterMode, ConsolidateInput, AssetMode, ResolvedImageRef } from "../core/consolidate-plan";
+import {
+  buildConsolidatePlan, consolidatedBookBody, proseLinkTargets,
+  ConsolidatePlan, ChapterMode, ConsolidateInput, AssetMode, ResolvedImageRef, ProseLink,
+} from "../core/consolidate-plan";
 import { extractImageRefs, rewriteImageRefs } from "../core/image-refs";
 import { parseEmbedSpine } from "../core/spine-parser";
 import { parseBookMetadata, isBookNote, setCoverPath, stripFrontmatter, chapterTitleOf } from "../core/frontmatter";
 import { resolveLinkTarget } from "../../../kit-obsidian/resolve-link";
+import { detectEol } from "../../../kit/text-window";
 
 export interface ConsolidatePort {
   createFolder(path: string): Promise<void>;
@@ -46,11 +50,18 @@ export async function executeConsolidatePlan(
   if (plan.assets.length) await run("create _assets", () => port.createFolder(`${folder}/_assets`));
 
   let chapterCount = 0;
+  // The chapters whose file did not arrive: the book note must not name them by the new name.
+  const failed = new Set<string>();
   for (const ch of plan.chapters) {
     const target = `${folder}/${ch.targetName}`;
     await run(`chapter ${ch.targetName}`, async () => {
-      if (ctx.mode === "move") await port.moveFile(ch.sourcePath, target);
-      else await port.copyFile(ch.sourcePath, target);
+      try {
+        if (ctx.mode === "move") await port.moveFile(ch.sourcePath, target);
+        else await port.copyFile(ch.sourcePath, target);
+      } catch (e) {
+        failed.add(ch.sourcePath);
+        throw e;
+      }
       if (ch.rewrites.length) {
         const body = await port.readBody(target);
         await port.writeFile(target, rewriteImageRefs(body, ch.rewrites));
@@ -70,8 +81,9 @@ export async function executeConsolidatePlan(
   await run("folder note", async () => {
     const fm = setCoverPath(ctx.bookNoteFrontmatter, plan.coverTarget);
     // The planner builds the body with LF. A CRLF book note keeps CRLF: the seam and the body follow the head (an LF note is left as it is).
-    const eol = fm.includes("\r\n") ? "\r\n" : "\n";
-    const body = eol === "\r\n" ? plan.bookNoteBody.replace(/\r?\n/g, eol) : plan.bookNoteBody;
+    const eol = detectEol(fm);
+    const planned = plan.rewrite ? consolidatedBookBody(plan.rewrite, { mode: ctx.mode, failed }) : plan.bookNoteBody;
+    const body = eol === "\r\n" ? planned.replace(/\r?\n/g, eol) : planned;
     const content = fm ? `${fm}${eol}${body}` : body;
     const target = `${folder}/${plan.bookNoteName}`;
     if (ctx.mode === "move") await port.moveFile(ctx.bookNoteSourcePath, target);
@@ -93,11 +105,13 @@ export function createConsolidatePort(app: App): ConsolidatePort {
     },
     async copyFile(sourcePath, targetPath) {
       const f = app.vault.getFileByPath(sourcePath);
-      if (f) await app.vault.copy(f, targetPath);
+      if (!f) throw new Error(`${sourcePath} is gone`);
+      await app.vault.copy(f, targetPath);
     },
     async moveFile(sourcePath, targetPath) {
       const f = app.vault.getFileByPath(sourcePath);
-      if (f) await app.fileManager.renameFile(f, targetPath);
+      if (!f) throw new Error(`${sourcePath} is gone`);
+      await app.fileManager.renameFile(f, targetPath);
     },
     async writeFile(path, content) {
       const f = app.vault.getFileByPath(path);
@@ -106,10 +120,9 @@ export function createConsolidatePort(app: App): ConsolidatePort {
     },
     async copyBinary(sourcePath, targetPath) {
       const f = app.vault.getFileByPath(sourcePath);
-      if (f) {
-        const bytes = await app.vault.readBinary(f);
-        await a.writeBinary(normalizePath(targetPath), bytes);
-      }
+      if (!f) throw new Error(`${sourcePath} is gone`);
+      const bytes = await app.vault.readBinary(f);
+      await a.writeBinary(normalizePath(targetPath), bytes);
     },
   };
 }
@@ -148,8 +161,9 @@ export async function gatherConsolidateInput(
 
   const spine = parseEmbedSpine(body);
   const chapters: ResolvedChapter[] = spine.map((entry) => {
-    const dest = app.metadataCache.getFirstLinkpathDest(entry.target, bookFile.path);
-    if (!(dest instanceof TFile) || dest.extension !== "md") {
+    const hit = resolveLinkTarget(app, entry.target, bookFile.path, { extensions: ["md"] });
+    const dest = hit.ok ? hit.file : null;
+    if (!dest) {
       return { sourcePath: null, title: entry.target, imageRefs: [], dest: null };
     }
     const dfm = (app.metadataCache.getFileCache(dest)?.frontmatter ?? {}) as Record<string, unknown>;
@@ -188,6 +202,13 @@ export async function gatherConsolidateInput(
 
   const bookTitle = parseBookMetadata(fm, { fallbackTitle: bookFile.basename, defaultLanguage }).title;
 
+  const chapterPaths = new Set(chapters.map((c) => c.sourcePath));
+  const proseLinks: ProseLink[] = [];
+  for (const target of proseLinkTargets(body)) {
+    const hit = resolveLinkTarget(app, target, bookFile.path, { extensions: ["md"] });
+    if (hit.ok && chapterPaths.has(hit.file.path)) proseLinks.push({ target, sourcePath: hit.file.path });
+  }
+
   const input: ConsolidateInput = {
     bookTitle,
     chapters: chapters.map((c) => ({ sourcePath: c.sourcePath, title: c.title, imageRefs: c.imageRefs })),
@@ -195,6 +216,47 @@ export async function gatherConsolidateInput(
     coverPath,
     assetMode,
     existingFolderNames: siblings,
+    parentDir: parent,
+    takenNoteNames: app.vault.getMarkdownFiles().map((f) => f.basename),
+    proseLinks,
   };
   return { input, parentDir: parent, frontmatterBlock, bookNoteSourcePath: bookFile.path };
+}
+
+/** Prefixes every port path with the parent dir, so the pure planner's `folderName` stays parent-free. Source paths
+ *  (copy/move source, `copyBinary` source) are already vault paths and are NOT prefixed. */
+function rootedPort(base: ConsolidatePort, parentDir: string): ConsolidatePort {
+  const at = (p: string) => (parentDir ? `${parentDir}/${p}` : p);
+  return {
+    createFolder: (p) => base.createFolder(at(p)),
+    readBody: (p) => base.readBody(at(p)),
+    copyFile: (s, t) => base.copyFile(s, at(t)),
+    moveFile: (s, t) => base.moveFile(s, at(t)),
+    writeFile: (p, c) => base.writeFile(at(p), c),
+    copyBinary: (s, t) => base.copyBinary(s, at(t)),
+  };
+}
+
+export interface PreparedConsolidate {
+  plan: ConsolidatePlan;
+  /** Vault path of the folder that will be made. */
+  folderPath: string;
+  gathered: GatheredConsolidate;
+}
+
+/** What consolidating `file` would do: reads, writes nothing. */
+export async function prepareConsolidate(app: App, file: TFile, assetMode: AssetMode, defaultLanguage: string): Promise<PreparedConsolidate> {
+  const gathered = await gatherConsolidateInput(app, file, assetMode, defaultLanguage);
+  const plan = buildConsolidatePlan(gathered.input);
+  const folderPath = gathered.parentDir ? `${gathered.parentDir}/${plan.folderName}` : plan.folderName;
+  return { plan, folderPath, gathered };
+}
+
+/** Does what `prepareConsolidate` found. Problems of single files come back in `errors`; nothing here shows a notice. */
+export async function runPreparedConsolidate(app: App, prepared: PreparedConsolidate, mode: ChapterMode): Promise<ConsolidateResult> {
+  const { plan, gathered, folderPath } = prepared;
+  const res = await executeConsolidatePlan(rootedPort(createConsolidatePort(app), gathered.parentDir), plan, {
+    mode, bookNoteSourcePath: gathered.bookNoteSourcePath, bookNoteFrontmatter: gathered.frontmatterBlock,
+  });
+  return { ...res, folderPath };
 }

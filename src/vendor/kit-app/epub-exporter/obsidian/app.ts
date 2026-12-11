@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.142.0, src/apps/epub-exporter/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/epub-exporter/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, TFile, TFolder, Menu, WorkspaceLeaf, type App, type Plugin } from "obsidian";
 import { EXPORT_PROGRESS_STRINGS_DE, EXPORT_PROGRESS_STRINGS_EN, isExportCancelled, startExportProgress, type ExportProgress } from "../../../kit-obsidian/export-progress";
 import { readObsidianLanguage } from "../../../kit-obsidian/plugin-language";
@@ -21,7 +21,8 @@ import { buildFolderSnapshot, buildSnapshot, resolveFolderSource } from "./sideb
 import { planWorkCopy, workCopyPath } from "../core/work-copy";
 import { collectVaultEntries, createWorkCopyPort, executeWorkCopy } from "./work-copy";
 import { buildConsolidatePlan } from "../core/consolidate-plan";
-import { createConsolidatePort, gatherConsolidateInput, executeConsolidatePlan, ConsolidatePort } from "./consolidate";
+import { prepareConsolidate, runPreparedConsolidate, gatherConsolidateInput } from "./consolidate";
+import { ShareFailedError } from "./output";
 import { createImportPort, folderMdBasenames, executeImport, type ImportResult } from "./import";
 import { openNote } from "../../../kit-obsidian/open-note";
 import { openSidebarView } from "../../../kit-obsidian/sidebar-view";
@@ -270,7 +271,7 @@ export class EpubExporterApp {
     } catch (e) {
       if (isExportCancelled(e)) return;
       console.error("EPUB Exporter: export failed", e);
-      new Notice(t("notice.exportFailed"));
+      if (!(e instanceof ShareFailedError)) new Notice(t("notice.exportFailed"));
     } finally {
       shown.progress?.close();
     }
@@ -305,21 +306,6 @@ export class EpubExporterApp {
       console.error("EPUB Exporter: frontmatter insert failed", e);
       new Notice(t("notice.fmFailed"));
     }
-  }
-
-  // Prefix every port path with the parent dir, so the pure planner's `folderName`
-  // stays parent-free. Source paths (copy/move source, copyBinary source) are already
-  // absolute vault paths and must NOT be prefixed.
-  private rootedPort(base: ConsolidatePort, parentDir: string): ConsolidatePort {
-    const at = (p: string) => (parentDir ? `${parentDir}/${p}` : p);
-    return {
-      createFolder: (p) => base.createFolder(at(p)),
-      readBody: (p) => base.readBody(at(p)),
-      copyFile: (s, t2) => base.copyFile(s, at(t2)),
-      moveFile: (s, t2) => base.moveFile(s, at(t2)),
-      writeFile: (p, c) => base.writeFile(at(p), c),
-      copyBinary: (s, t2) => base.copyBinary(s, at(t2)),
-    };
   }
 
   // Gather for preview only, then open the modal. The preview is gathered in "none"
@@ -448,21 +434,15 @@ export class EpubExporterApp {
     assets: "full" | "cover" | "none"
   ): Promise<void> {
     try {
-      const { input, parentDir, frontmatterBlock, bookNoteSourcePath } =
-        await gatherConsolidateInput(this.app, file, assets, this.settings.defaultLanguage);
-      const plan = buildConsolidatePlan(input);
-      const port = this.rootedPort(createConsolidatePort(this.app), parentDir);
-      const res = await executeConsolidatePlan(port, plan, {
-        mode, bookNoteSourcePath, bookNoteFrontmatter: frontmatterBlock,
-      });
-      const full = parentDir ? `${parentDir}/${plan.folderName}` : plan.folderName;
+      const prepared = await prepareConsolidate(this.app, file, assets, this.settings.defaultLanguage);
+      const res = await runPreparedConsolidate(this.app, prepared, mode);
       if (res.errors.length) {
         console.error("EPUB Exporter: consolidate problems", res.errors);
         new Notice(t("notice.consolidateErrors", res.errors.length));
       } else {
-        new Notice(t("notice.consolidated", full));
+        new Notice(t("notice.consolidated", res.folderPath));
       }
-      if (plan.skipped > 0) new Notice(t("notice.brokenEmbed", plan.skipped));
+      if (prepared.plan.skipped > 0) new Notice(t("notice.brokenEmbed", prepared.plan.skipped));
     } catch (e) {
       console.error("EPUB Exporter: consolidate failed", e);
       new Notice(t("notice.exportFailed"));

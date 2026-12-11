@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.142.0",
-  "sha": "13b618f",
-  "vendored": "app.ts, book-assembler.ts, book-frontmatter.ts, cli.ts, consolidate.ts, consolidate-modal.ts, cover.ts, cover-modal.ts, deps.ts, export.ts, hub-view.ts, image-api.ts, import.ts, output.ts, settings.ts, settings-tab.ts, sidebar-bridge.ts, sidebar-render.ts, work-copy.ts, theme.ts",
+  "version": "0.149.0",
+  "sha": "8848174",
+  "vendored": "app.ts, book-assembler.ts, book-frontmatter.ts, cli.ts, consolidate.ts, consolidate-modal.ts, cover.ts, cover-modal.ts, deps.ts, export.ts, hub-view.ts, image-api.ts, import.ts, output.ts, settings.ts, settings-tab.ts, sidebar-bridge.ts, sidebar-render.ts, work-copy.ts, theme.ts, mermaid-png.ts",
   "license": "AGPL-3.0-or-later"
 }

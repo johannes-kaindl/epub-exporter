@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.142.0, src/obsidian/render-note-strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/obsidian/render-note-strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { RenderNoteFinding } from "./render-note";
 
 // Die Befundtexte von `render-note` (Welle 40, kw40b Teil C; Task „render-note — Befundtexte als Kit-Baustein“). Vorher stand die Zuordnung Befund → Schlüssel und Argumente samt den sieben Sätzen
@@ -8,8 +8,8 @@ import type { RenderNoteFinding } from "./render-note";
 //  - `renderNoteFindingParts(f)`: Befund → `{ key, args }`, die Zuordnung, die beide Träger kopiert hatten. Wer eigene Befundstrukturen mit Code und Argumenten führt (hypertext-exporter), nimmt die Argumente
 //    und bildet den Schlüssel auf seinen Code ab.
 //  - `renderNoteFindingMessage(f, strings?)`: der fertige Satz (epub-exporter, paperize).
-// Die Sätze sind die der Träger, Wort für Wort (die Fassungen waren gleich; das deutsche „Zeichnen“ und „Zeichner“ steht so in beiden). Die englischen Sätze enden auf einen Punkt, die deutschen nicht:
-// Schreibweise der Träger, nicht angeglichen (Texte von Nutzern gelesen, eine Änderung wäre eine Änderung der Oberfläche beider Träger).
+// Die Sätze sind die der Träger, Wort für Wort (die Fassungen waren gleich; das deutsche „Zeichnen“ und „Zeichner“ steht so in beiden). Eine Abweichung seit Welle 46: die deutschen Sätze enden jetzt wie die
+// englischen auf einen Punkt (vorher ohne, ohne benannten Grund; `windowHidden` hatte ihn schon). Wo ein Satz mit einem Wert endet (`failed`, `embedMissing`), folgt keiner.
 // Nicht hier: `window-hidden` als Fehlerstufe (die Schwere entscheidet der Träger), die Befundarten der Träger selbst (`placeholder-lost`, `embed.outside`, `embed.missing-section`).
 
 /** Ein Satz je Befundart von `render-note`; `{0}`, `{1}` stehen für die Argumente von `renderNoteFindingParts`. */
@@ -42,12 +42,12 @@ export const RENDER_NOTE_STRINGS_EN: RenderNoteStrings = {
 };
 
 export const RENDER_NOTE_STRINGS_DE: RenderNoteStrings = {
-  timeout: "Zeichnen nach {0} ms nicht fertig; die Notiz kann unvollständig sein",
+  timeout: "Zeichnen nach {0} ms nicht fertig; die Notiz kann unvollständig sein.",
   failed: "Der Zeichner meldete einen Fehler: {0}",
-  mermaidMissing: "{0} von {1} Diagrammen wurden nicht gezeichnet",
-  notSettled: "Nach {0} ms stand noch kein Endergebnis da ({1} Platzhalter, etwa „Loading“); der Block kann leer oder unfertig sein",
+  mermaidMissing: "{0} von {1} Diagrammen wurden nicht gezeichnet.",
+  notSettled: "Nach {0} ms stand noch kein Endergebnis da ({1} Platzhalter, etwa „Loading“); der Block kann leer oder unfertig sein.",
   windowHidden: "Das Obsidian-Fenster ist verdeckt. Obsidian-Fenster nicht minimieren, solange der Export läuft.",
-  metadataNotReady: "Obsidian hatte die eingebettete Notiz {0} nach {1} ms noch nicht indiziert; ein eingebetteter Abschnitt von ihr zeigt vielleicht die ganze Notiz",
+  metadataNotReady: "Obsidian hatte die eingebettete Notiz {0} nach {1} ms noch nicht indiziert; ein eingebetteter Abschnitt von ihr zeigt vielleicht die ganze Notiz.",
   embedMissing: "Einbettung ohne Ziel: {0}",
 };
 

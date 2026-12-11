@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.142.0, src/apps/epub-exporter/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/epub-exporter/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Die eigenen Regeln der App (Welle 42, gehoben aus epub-exporter@1bb007b `styles.css`; nur Theme-Variablen, UI-STANDARD §3). Das Kit injiziert kein CSS: das Plugin erzeugt seine `styles.css`
  *  aus dieser Konstante und den `*_CSS`-Konstanten der vendorten Bausteine (`STATUS_INDICATOR_CSS`, `RENDER_NOTE_CSS`, `SETTING_BODY_HOST_CSS`, `THEME_SETTINGS_CSS`, `SETTINGS_OVERVIEW_CSS`); sein Verdrahtungstest vergleicht beide. Reines Literal. */
 export const EPUB_EXPORTER_CSS = `/* EPUB Exporter — sidebar (Plan 4). Theme-neutral: leans on Obsidian variables. */

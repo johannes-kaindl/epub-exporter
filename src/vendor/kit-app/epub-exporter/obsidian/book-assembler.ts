@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.142.0, src/apps/epub-exporter/obsidian/book-assembler.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/epub-exporter/obsidian/book-assembler.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Book, Chapter, ImageAsset, TocEntry } from "../core/model";
 import { parseBookMetadata, isBookNote, chapterTitleOf } from "../core/frontmatter";
 import { parseEmbedSpine } from "../core/spine-parser";
@@ -67,6 +67,8 @@ export interface ChapterPlan {
   title: string;
   body: string; // markdown to render
   sourcePath: string;
+  /** The running text of the book note: a file of the EPUB, but not one of the chapter notes the progress counts. */
+  bookText?: true;
 }
 
 /** What an export will contain, read from the notes without drawing anything. */
@@ -209,7 +211,7 @@ export async function planBook(deps: AssemblerDeps, source: BookSource): Promise
         .join("\n")
         .trim();
       if (prose) {
-        plans.push({ title: root.basename, body: prose, sourcePath: root.path });
+        plans.push({ title: root.basename, body: prose, sourcePath: root.path, bookText: true });
       }
       for (const entry of spine) {
         const path = deps.resolveNotePath(entry.target, root.path);
@@ -248,7 +250,7 @@ export async function assembleBook(
   opts: {
     defaultLanguage: string;
     rng?: () => number;
-    /** Called before each chapter is drawn; a throw stops the assembly. */
+    /** Called before each file is drawn; `done` and `total` count the chapter notes (the book note's own text is not one). A throw stops the assembly. */
     beforeChapter?: (done: number, total: number, label: string) => Promise<void>;
   },
   planned?: BookPlan
@@ -269,8 +271,11 @@ export async function assembleBook(
   const chapters: Chapter[] = [];
   const renderFindings: ChapterRenderFinding[] = [];
 
-  for (const [done, plan] of plans.entries()) {
-    await opts.beforeChapter?.(done, plans.length, plan.title);
+  const total = plans.filter((p) => !p.bookText).length;
+  let done = 0;
+  for (const plan of plans) {
+    await opts.beforeChapter?.(done, total, plan.title);
+    if (!plan.bookText) done++;
     const xhtml = await deps.renderMarkdown(plan.body, plan.sourcePath, async (rendered) => {
       for (const finding of rendered.findings) renderFindings.push({ notePath: plan.sourcePath, finding });
       const count = (kind: string): void => {

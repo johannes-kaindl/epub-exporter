@@ -4,6 +4,19 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- Mermaid diagrams are exported as pictures. A diagram that cannot be drawn stays in the book as code.
+- Command line: `consolidate` and `consolidate-move` gather the chapters of a book into one folder.
+- The help row in the settings has a button to request a feature.
+
+### Fixed
+
+- Consolidating no longer points the book note at chapters that failed to copy or move, updates the links in its text when moving, keeps links unambiguous when chapter names repeat, never overwrites a chapter copy with the book note and reports missing attachments.
+- The export progress counts chapter notes only.
+- A failed share is no longer reported as success.
+- A link written in a different Unicode form (for example by a Linux tool) now finds its note.
+
 ## [0.14.0] — 2026-12-10
 
 ### Added
