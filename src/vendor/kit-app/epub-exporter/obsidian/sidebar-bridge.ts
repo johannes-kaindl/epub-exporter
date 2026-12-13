@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/apps/epub-exporter/obsidian/sidebar-bridge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.152.0, src/apps/epub-exporter/obsidian/sidebar-bridge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App } from "obsidian";
 import { resolveLinkTarget } from "../../../kit-obsidian/resolve-link";
 import { SidebarSnapshot, WorkCopyState, buildBookChapters, buildFolderRows } from "../core/sidebar-model";

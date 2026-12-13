@@ -1,9 +1,11 @@
-// vendored from obsidian-kit@0.149.0, src/apps/epub-exporter/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.152.0, src/apps/epub-exporter/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`epub-exporter:<name>`), under the contract of the kit (`cli-actions`).
 // Each action translates parameters into the call the surface makes and the result into an answer; the work itself is in
 // `export.ts`, `book-frontmatter.ts` and `sidebar-bridge.ts`. The answers are English and do not go through the plugin's i18n.
 import type { App } from "obsidian";
 import { cliMarkdownFile, cliTargetLabel, cliTargetNote, type CliAction, type CliCall, type CliTarget } from "../../../kit-obsidian/cli-actions";
+import { cliAttachmentPathRefusal, cliDestinationName, cliHiddenWindowRefusal, cliShareRefusal } from "../../../kit-obsidian/cli-export";
+import { linkSourcesTo } from "../../../kit/link-sources";
 import { renderNoteFindingMessage } from "../../../kit-obsidian/render-note-strings";
 import { EXPORT_THEME_STRINGS_EN, exportThemeProblemText } from "../../../kit-obsidian/theme-export";
 import { CliActionError, cliStateText, type CliOutcome } from "../../../kit/cli-contract";
@@ -13,25 +15,18 @@ import {
   createExportPorts, exportStop, planExport, previewDestination, runExport,
   type ExportPlan, type ExportPorts, type ExportStop,
 } from "./export";
-import { toFolderBookOptions, type EpubExporterSettings, type OutputDestination } from "./settings";
+import { toFolderBookOptions, type EpubExporterSettings } from "./settings";
 import { outputTarget } from "./output";
 import { resolveFolderSource } from "./sidebar-bridge";
 import { prepareConsolidate, runPreparedConsolidate, type PreparedConsolidate } from "./consolidate";
 import { isBookNote } from "../core/frontmatter";
 import type { ChapterMode } from "../core/consolidate-plan";
 
-const DESTINATION_NAMES: Record<OutputDestination, string> = {
-  besideNote: "beside-note",
-  attachmentFolder: "attachment-folder",
-  customFolder: "custom-folder",
-  share: "share",
-};
-
 /** What `epub-exporter:status` shows: settings and switches, nothing about image generation. */
 export function cliState(app: App, s: EpubExporterSettings): Record<string, unknown> {
   const target = outputTarget(app, s);
   return {
-    output_destination: DESTINATION_NAMES[target.destination] ?? cliStateText(String(target.destination)),
+    output_destination: cliDestinationName(target.destination),
     output_folder: cliStateText(target.folder),
     default_language: cliStateText(s.defaultLanguage),
     open_sidebar_on_startup: s.openSidebarOnStartup,
@@ -99,22 +94,16 @@ async function listChapters(app: App, settings: EpubExporterSettings, ports: Exp
   };
 }
 
-const SHARE_REFUSAL = (): CliActionError => new CliActionError(
-  "refused",
-  'the output destination is "Share / open in another app", which opens a dialog of the system',
-  'Change "Output destination" in the settings of the plugin to a place in the vault.',
-);
-
 function stopRefusal(stop: ExportStop, label: string): CliActionError {
   if (stop === "window-hidden") {
-    return new CliActionError("refused", "the Obsidian window is hidden, so the chapters would not be drawn", "Bring the window to the front and run it again.");
+    return cliHiddenWindowRefusal("chapters");
   }
   return new CliActionError("refused", `${label} has no chapters to export`, "A book note needs an embed that resolves; a folder needs a note.");
 }
 
 /** Everything both halves of `export` check before anything else: the destination, the target, whether it can run now. */
 async function preparedExport(app: App, settings: EpubExporterSettings, ports: ExportPorts, call: CliCall): Promise<{ pointed: Pointed; plan: ExportPlan }> {
-  if (outputTarget(app, settings).destination === "share") throw SHARE_REFUSAL();
+  if (outputTarget(app, settings).destination === "share") throw cliShareRefusal();
   if (call.target === null) throw new CliActionError("usage", "export needs a target", "Give path=, file= or folder=.");
   const pointed = pointedAt(app, settings, call.target);
   const plan = await planExport(ports, pointed.source);
@@ -127,12 +116,8 @@ async function previewExport(app: App, settings: EpubExporterSettings, ports: Ex
   const { pointed, plan } = await preparedExport(app, settings, ports, call);
   const destination = await previewDestination(app, settings, plan);
   if (!destination.ok) {
-    if (destination.reason === "share") throw SHARE_REFUSAL();
-    throw new CliActionError(
-      "refused",
-      "the path in the attachment folder cannot be told without Obsidian creating it: the attachment setting cannot be read, or the folder is missing and Obsidian would rewrite the file name",
-      "Run without dry-run, create the attachment folder first, or choose another output destination.",
-    );
+    if (destination.reason === "share") throw cliShareRefusal();
+    throw cliAttachmentPathRefusal();
   }
   const { path, replaces } = destination;
   const chapters = plan.book.chapters.length;
@@ -150,7 +135,7 @@ async function doExport(app: App, settings: EpubExporterSettings, ports: ExportP
   const result = await runExport(app, settings, ports, plan);
   if (!result.ok) throw stopRefusal(result.reason, pointed.label);
   // "share" is refused above; a run that wrote has a path.
-  if (result.savedPath === null) throw SHARE_REFUSAL();
+  if (result.savedPath === null) throw cliShareRefusal();
   const path = result.savedPath;
   const findings = result.renderFindings.map((r) => ({
     note: r.notePath, kind: r.finding.kind, message: renderNoteFindingMessage(r.finding, { lang: "en" }),
@@ -200,8 +185,7 @@ async function preparedConsolidate(app: App, settings: EpubExporterSettings, cal
 /** How many other notes link to a note a move takes away: Obsidian rewrites those links. Counted before anything moves. */
 function linkingNotes(app: App, note: string, { plan }: PreparedConsolidate): number {
   const moved = new Set([note, ...plan.chapters.map((c) => c.sourcePath)]);
-  return Object.entries(app.metadataCache.resolvedLinks ?? {})
-    .filter(([from, to]) => !moved.has(from) && Object.keys(to).some((path) => moved.has(path))).length;
+  return linkSourcesTo(app.metadataCache.resolvedLinks, (path) => moved.has(path), { skip: (from) => moved.has(from) }).size;
 }
 
 /** The answer of both consolidate actions, planned (`done` false) or done. `linkedFrom` is given for a move only. */

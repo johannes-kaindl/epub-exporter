@@ -1,11 +1,11 @@
-// vendored from obsidian-kit@0.149.0, src/apps/epub-exporter/obsidian/output.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.152.0, src/apps/epub-exporter/obsidian/output.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App } from "obsidian";
 import type { EpubExporterSettings } from "./settings";
 import { readOutputTarget, type OutputTarget } from "../../../kit-obsidian/output-destination-setting";
 import type { OutputDestination } from "../core/output-path";
 import { writeExportOutput } from "../../../kit-obsidian/export-output";
 import { getLang, t } from "../../../kit/i18n";
-import { SHARE_EXPORT_STRINGS_DE, SHARE_EXPORT_STRINGS_EN } from "../../../kit-obsidian/share-export";
+import { shareExportStrings } from "../../../kit-obsidian/share-export";
 
 const MIME = "application/epub+zip";
 
@@ -25,7 +25,7 @@ export async function writeEpub(
 ): Promise<{ savedPath: string | null; replaced: boolean }> {
   // Path, folder, safe replacement of an existing book (never truncated in place) and the share hand-over are the kit's
   // `writeExportOutput`; the notice texts of the hand-over stay ours.
-  const base = getLang() === "de" ? SHARE_EXPORT_STRINGS_DE : SHARE_EXPORT_STRINGS_EN;
+  const strings = shareExportStrings(getLang() === "de" ? "de" : "en", { done: t("notice.shared") });
   const result = await writeExportOutput(app, bytes, {
     destination: dest,
     baseName: ctx.baseName,
@@ -35,7 +35,7 @@ export async function writeEpub(
     customFolder: ctx.customFolder,
     attachmentPath: ctx.attachmentPath,
     fallbackName: "Untitled",
-    share: { dir: ".epub-export", strings: { ...base, done: t("notice.shared") } },
+    share: { dir: ".epub-export", strings },
   });
   // The share hand-over says its own success and failure; its failure still has to stop the caller (`ShareFailedError`).
   if (!result.ok) throw dest === "share" ? new ShareFailedError(result.message) : new Error(result.message);

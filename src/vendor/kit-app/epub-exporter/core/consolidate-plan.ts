@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/apps/epub-exporter/core/consolidate-plan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.152.0, src/apps/epub-exporter/core/consolidate-plan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { sanitizeBase } from "./output-path";
 import { baseName } from "../../../kit/rel-path";
 import { foldCase } from "../../../kit/fold-case";
@@ -133,16 +133,27 @@ export function proseLinkTargets(body: string): string[] {
   return [...new Set(proseMatches(body).map((m) => m.target))];
 }
 
-/** The book note as it was, with each chapter line pointed at the chapter's new file. Dead embeds, section and alias suffixes and
- *  the text between the lines stay where they are. A chapter in `failed` did not arrive: its line names the old note by its full
- *  path, which still holds. In a move, the links in the running text follow their chapter too (the new text is written over the one
- *  Obsidian updated on the rename). Markdown links `[…](…)` in the running text are not followed. */
-export function consolidatedBookBody(rewrite: BookRewrite, opts: { mode: ChapterMode; failed: ReadonlySet<string> }): string {
-  const lines = rewrite.body.split(/\r?\n/);
+/** The book note with each chapter line pointed at the chapter's new file. Dead embeds, section and alias suffixes and the text
+ *  between the lines stay where they are. A chapter in `failed` did not arrive: its line names the old note by its full path,
+ *  which still holds.
+ *
+ *  `now` is the body as it stands after a move (default: the body the plan was made from). Obsidian may have pointed links in it
+ *  at the new names already; those stay as Obsidian wrote them. The other wikilinks to a chapter in the running text follow their
+ *  chapter here. Markdown links `[…](…)` are left to Obsidian. */
+export function consolidatedBookBody(
+  rewrite: BookRewrite,
+  opts: { mode: ChapterMode; failed: ReadonlySet<string>; now?: string },
+): string {
+  const now = opts.now ?? rewrite.body;
+  const lines = now.split(/\r?\n/);
   if (opts.mode === "move") {
     const bySpelling = new Map(rewrite.proseLinks.map((l) => [l.target, l.sourcePath]));
+    const before = proseMatches(rewrite.body);
+    const found = proseMatches(now);
     // From the back, so that the positions found earlier in the same line stay true.
-    for (const m of proseMatches(rewrite.body).reverse()) {
+    for (const [i, m] of [...found.entries()].reverse()) {
+      // Rewritten by Obsidian: its new spelling may read like another chapter's old one.
+      if (before.length === found.length && before[i]?.target !== m.target) continue;
       const source = bySpelling.get(m.target);
       const name = source === undefined || opts.failed.has(source) ? undefined : rewrite.linkNames[source];
       const line = lines[m.line];

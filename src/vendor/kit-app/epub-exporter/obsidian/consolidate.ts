@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/apps/epub-exporter/obsidian/consolidate.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.152.0, src/apps/epub-exporter/obsidian/consolidate.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, TFile, TFolder, normalizePath } from "obsidian";
 import { ensureDir } from "../../../kit/ensure-dir";
 import { errorMessage } from "../../../kit/error-message";
@@ -79,15 +79,25 @@ export async function executeConsolidatePlan(
   }
 
   await run("folder note", async () => {
-    const fm = setCoverPath(ctx.bookNoteFrontmatter, plan.coverTarget);
+    const target = `${folder}/${plan.bookNoteName}`;
+    let head = ctx.bookNoteFrontmatter;
+    let now: string | undefined;
+    if (ctx.mode === "move") {
+      await port.moveFile(ctx.bookNoteSourcePath, target);
+      // The renames made Obsidian update links in this note (frontmatter, Markdown links): build on what is there now, not on
+      // the text read before the move.
+      const current = await port.readBody(target);
+      now = stripFrontmatter(current);
+      head = current.slice(0, current.length - now.length).trimEnd();
+    }
+    const fm = setCoverPath(head, plan.coverTarget);
     // The planner builds the body with LF. A CRLF book note keeps CRLF: the seam and the body follow the head (an LF note is left as it is).
     const eol = detectEol(fm);
-    const planned = plan.rewrite ? consolidatedBookBody(plan.rewrite, { mode: ctx.mode, failed }) : plan.bookNoteBody;
+    const planned = plan.rewrite
+      ? consolidatedBookBody(plan.rewrite, { mode: ctx.mode, failed, ...(now === undefined ? {} : { now }) })
+      : plan.bookNoteBody;
     const body = eol === "\r\n" ? planned.replace(/\r?\n/g, eol) : planned;
-    const content = fm ? `${fm}${eol}${body}` : body;
-    const target = `${folder}/${plan.bookNoteName}`;
-    if (ctx.mode === "move") await port.moveFile(ctx.bookNoteSourcePath, target);
-    await port.writeFile(target, content);
+    await port.writeFile(target, fm ? `${fm}${eol}${body}` : body);
   });
 
   return { folderPath: folder, chapterCount, assetCount, errors };
@@ -101,7 +111,9 @@ export function createConsolidatePort(app: App): ConsolidatePort {
     },
     async readBody(path) {
       const f = app.vault.getFileByPath(path);
-      return f ? app.vault.read(f) : "";
+      // Never "" for a missing note: the caller writes what it read back.
+      if (!f) throw new Error(`${path} is gone`);
+      return app.vault.read(f);
     },
     async copyFile(sourcePath, targetPath) {
       const f = app.vault.getFileByPath(sourcePath);
