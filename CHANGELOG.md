@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [0.15.1] — 2026-12-13
+
 ### Fixed
 
 - Moving chapters with Consolidate keeps the links Obsidian updated in the book note (frontmatter and Markdown links).
