@@ -81,12 +81,12 @@ import {
   schliesseDialog,
   schliesseEinstellungen,
   type MenueEintrag,
-} from "../../../tools/obsidian-cdp/cdp.js";
-import { createBilanz, parseArgs, runDriver, Vorbedingung } from "../../../tools/obsidian-cdp/bilanz.js";
-import { messeErreichbarkeit } from "../../../tools/obsidian-cdp/pflichtpunkte.js";
-import { mobilAus, mobilEin } from "../../../tools/obsidian-cdp/chat-layout.js";
-import { capture } from "../../../tools/obsidian-cdp/shot.js";
-import { buildVault, stagingVaultDir } from "../../../tools/obsidian-cdp/vault.js";
+} from "../../tools/obsidian-cdp/cdp.js";
+import { createBilanz, parseArgs, runDriver, Vorbedingung } from "../../tools/obsidian-cdp/bilanz.js";
+import { messeErreichbarkeit } from "../../tools/obsidian-cdp/pflichtpunkte.js";
+import { mobilAus, mobilEin } from "../../tools/obsidian-cdp/chat-layout.js";
+import { capture } from "../../tools/obsidian-cdp/shot.js";
+import { buildVault, stagingVaultDir } from "../../tools/obsidian-cdp/vault.js";
 
 const REPO_NAME = "epub-exporter";
 const PLUGIN_ID = "epub-exporter";

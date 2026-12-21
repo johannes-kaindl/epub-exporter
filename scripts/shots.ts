@@ -73,7 +73,7 @@ import {
   requireUntil,
   schliesseDialog,
   setAppConfig,
-} from "../../../tools/obsidian-cdp/cdp.js";
+} from "../../tools/obsidian-cdp/cdp.js";
 import {
   boxAround,
   boxOf,
@@ -83,8 +83,8 @@ import {
   writeShot,
   type Rect,
   type ShotOptions,
-} from "../../../tools/obsidian-cdp/shot.js";
-import { buildVault, stagingVaultDir } from "../../../tools/obsidian-cdp/vault.js";
+} from "../../tools/obsidian-cdp/shot.js";
+import { buildVault, stagingVaultDir } from "../../tools/obsidian-cdp/vault.js";
 
 const REPO_NAME = "epub-exporter";
 const PLUGIN_ID = "epub-exporter";

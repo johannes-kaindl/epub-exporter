@@ -1,6 +1,6 @@
 # AGENTS.md — epub-exporter
 
-> **Workspace-Standards (maintainer-lokal):** Die verbindliche Leitkonvention steht in `_docs/CONVENTIONS.md` im Multi-Projekt-Workspace des Maintainers, `../../../workspace/_docs` relativ zu diesem Repo — nicht Teil dieses Repos, ignorieren falls im Klon nicht vorhanden. Modell comply-or-explain. Begründete Abweichungen stehen unten unter „Abweichungen von der Leitkonvention".
+> **Workspace-Standards (maintainer-lokal):** Die verbindliche Leitkonvention steht in `_docs/CONVENTIONS.md` im Multi-Projekt-Workspace des Maintainers, `../../workspace/_docs` relativ zu diesem Repo — nicht Teil dieses Repos, ignorieren falls im Klon nicht vorhanden. Modell comply-or-explain. Begründete Abweichungen stehen unten unter „Abweichungen von der Leitkonvention".
 
 Conventions for AI agents (Claude Code, Codex, …) working on this repository.
 
@@ -42,7 +42,7 @@ sh tools/sync-kit.sh # Kit neu vendoren (Pins in tools/kit-sync.json); --check v
 
 ## Releasing
 
-Läuft über das **zentrale** Release-Tooling `../../tools/release/` — dieses Repo hat **kein** eigenes `scripts/release.mjs`. `npm run version-bump` / `preflight` / `release` delegieren dorthin und **erroren mit lesbarer Meldung**, wenn `../../tools/release/` fehlt: **ein Clone ohne das Dach-Verzeichnis ist nicht release-fähig.** Mirror, Tag-Push, Store-Einreichung über das Developer Dashboard und Rescan: `../../.claude/rules/release-und-store.md`.
+Läuft über das **zentrale** Release-Tooling `../tools/release/` — dieses Repo hat **kein** eigenes `scripts/release.mjs`. `npm run version-bump` / `preflight` / `release` delegieren dorthin und **erroren mit lesbarer Meldung**, wenn `../tools/release/` fehlt: **ein Clone ohne das Dach-Verzeichnis ist nicht release-fähig.** Mirror, Tag-Push, Store-Einreichung über das Developer Dashboard und Rescan: `../.claude/rules/release-und-store.md`.
 
 ## Conventions
 
@@ -56,27 +56,27 @@ Läuft über das **zentrale** Release-Tooling `../../tools/release/` — dieses 
 
 - `main.js` **Build-Artefakt** (gitignored); `styles.css` dagegen committet + Installations-Pflicht.
 - **Stale-Build-Deploy:** Plugin-Ordner ist Kopie, kein Symlink (siehe Commands → Deploy).
-- **Release-Tooling zentral** (`../../tools/release/`) — nicht lokal duplizieren.
+- **Release-Tooling zentral** (`../tools/release/`) — nicht lokal duplizieren.
 
 ## Context index
 
 - Bevor du Einstellungen oder den Settings-Tab änderst, oder `eslint.overrides.mjs` anfasst: `.claude/rules/settings-tab.md`.
 - Bevor du die Sidebar (App-Dateien `hub-view.ts`, `sidebar-*.ts`) änderst: `.claude/rules/sidebar.md`.
 - Bevor du Code-Blöcke, `dom-to-xhtml.ts` oder das Rendern der Kapitel anfasst: `.claude/rules/code-blocks.md`.
-- Bevor du den GUI-Smoke, den Naht-Lauf `smoke:e2e` oder `docs/SMOKE.md` änderst: `.claude/rules/gui-smoke.md`; Treiber-Regeln, Instanz und Lock des Dachs in `../../.claude/rules/gui-smoke-treiber.md`, `../../.claude/rules/obsidian-instanz.md`, `../../.claude/rules/cdp-lock.md`.
+- Bevor du den GUI-Smoke, den Naht-Lauf `smoke:e2e` oder `docs/SMOKE.md` änderst: `.claude/rules/gui-smoke.md`; Treiber-Regeln, Instanz und Lock des Dachs in `../.claude/rules/gui-smoke-treiber.md`, `../.claude/rules/obsidian-instanz.md`, `../.claude/rules/cdp-lock.md`.
 - Vor Änderungen an Modul-Layout, Engine oder Kernmodell: `docs/internal/architecture.md`.
 - Bevor du eine Altentscheidung (Buch-Note als SSOT, kein Zwei-Wege-Sync, ZIP ohne Bibliothek, dynamische Settings-Rows) übernimmst: `docs/internal/decisions.md`.
-- Vor einem Release oder Store-Rescan: `../../.claude/rules/release-und-store.md`, Skills `plugin-release-setup` und `store-rescan`.
-- Vor UI-Arbeit: `../../UI-STANDARD.md`, `../../.claude/rules/ui-bausteine.md`; vor Änderungen an `styles.css`: `../../.claude/rules/store-css.md`; vor README-Bildern: `../../.claude/rules/readme-shots.md`.
+- Vor einem Release oder Store-Rescan: `../.claude/rules/release-und-store.md`, Skills `plugin-release-setup` und `store-rescan`.
+- Vor UI-Arbeit: `../UI-STANDARD.md`, `../.claude/rules/ui-bausteine.md`; vor Änderungen an `styles.css`: `../.claude/rules/store-css.md`; vor README-Bildern: `../.claude/rules/readme-shots.md`.
 
 ## Memory
 
-**Das Coding-Cockpit ist die SSOT** für Stand/Warum/Entscheidungen/History (`25_Coding/obsidian-plugins/epub-exporter/epub-exporter.md` im Arbeits-Vault). Das Daemon-Memory unter `~/.claude/projects/<slug>/memory/` (Index: `MEMORY.md`) ist nur die **Zeiger-Schicht** aufs Cockpit — dauerhafte „Warum"-Erkenntnis gehört in Cockpit-§🧭, nicht als Dublette ins Memory. Session-Handoff unter `.remember/` (gitignored).
+**Das Coding-Cockpit ist die SSOT** für Stand/Warum/Entscheidungen/History (`25_Coding/epub-exporter/epub-exporter.md` im Arbeits-Vault). Das Daemon-Memory unter `~/.claude/projects/<slug>/memory/` (Index: `MEMORY.md`) ist nur die **Zeiger-Schicht** aufs Cockpit — dauerhafte „Warum"-Erkenntnis gehört in Cockpit-§🧭, nicht als Dublette ins Memory. Session-Handoff unter `.remember/` (gitignored).
 
 ## Abweichungen von der Leitkonvention
 
-Keine bekannten Abweichungen — Standard-Profil `ts-node · obsidian-plugin` (TypeScript + esbuild + vitest), wie die Geschwister paperize/vault-rag. Einzige Besonderheit ist das **zentrale** Release-Tooling (`../../tools/release/`) statt eines lokalen `scripts/release.mjs`.
+Keine bekannten Abweichungen — Standard-Profil `ts-node · obsidian-plugin` (TypeScript + esbuild + vitest), wie die Geschwister paperize/vault-rag. Einzige Besonderheit ist das **zentrale** Release-Tooling (`../tools/release/`) statt eines lokalen `scripts/release.mjs`.
 
 ## Dach-Kontext (obsidian-plugins)
 
-Dieses Repo liegt unter dem Koordinations-Dach `<code-workspace>/obsidian-plugins/`. **Vor dem Lösen eines Problems:** `../../AGENTS.md` (Kit-first-Regel) und `../../REGISTRY.md` (Lösungs-Registry) prüfen — viele Probleme sind in Nachbar-Plugins oder im `obsidian-kit` bereits gelöst. **Vor jeder UI-Arbeit** (Views, Modals, Settings-Tabs, CSS): `../../UI-STANDARD.md` ist verbindlich.
+Dieses Repo liegt unter dem Koordinations-Dach `<code-workspace>/obsidian-plugins/`. **Vor dem Lösen eines Problems:** `../AGENTS.md` (Kit-first-Regel) und `../REGISTRY.md` (Lösungs-Registry) prüfen — viele Probleme sind in Nachbar-Plugins oder im `obsidian-kit` bereits gelöst. **Vor jeder UI-Arbeit** (Views, Modals, Settings-Tabs, CSS): `../UI-STANDARD.md` ist verbindlich.
