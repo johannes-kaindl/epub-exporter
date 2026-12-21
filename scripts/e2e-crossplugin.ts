@@ -64,8 +64,8 @@ import {
   requireUntil,
   requireVisible,
   type Cdp,
-} from "../../tools/obsidian-cdp/cdp.js";
-import { buildVault, stagingVaultDir } from "../../tools/obsidian-cdp/vault.js";
+} from "../../../tools/obsidian-cdp/cdp.js";
+import { buildVault, stagingVaultDir } from "../../../tools/obsidian-cdp/vault.js";
 
 const REPO_NAME = "epub-exporter";
 const PLUGIN_ID = "epub-exporter";
