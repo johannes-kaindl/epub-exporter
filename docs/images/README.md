@@ -30,7 +30,7 @@ Verbindlich ist der workspace-weite Bild-Standard in `_docs/readme/readme-spec.j
 | Datei | Klasse | referenziert von | muss zeigen |
 |---|---|---|---|
 | `hero.png` | hero | beide READMEs, nach den Badges | Eine **Buch-Notiz im Lesemodus**, links daneben das geöffnete Panel mit der Kapitelliste. Das Bild muss den Kernsatz des Plugins ohne Bildunterschrift transportieren: *die Notiz **ist** das Buch* — die eingebetteten Kapitel stehen als fortlaufender Text da, nicht als Linkliste. Querformat. |
-| `sidebar-book.png` | detail | beide READMEs, § Usage | Das Panel im **Buch-Kontext**: Kontextzeile `BOOK NOTE`, der Buchtitel, Abschnitt `Chapters` mit allen fünf Kapiteln samt **Greifpunkten** und Status-Häkchen, und die drei Schaltflächen `Export as EPUB`, `Edit metadata`, `Consolidate to folder`. ⚠️ **Nicht** der Text `Drag to reorder · Alt+↑/↓` — der ist ein `title`-Attribut auf der Kapitelzeile (`sidebar-render.ts:82`), also ein Tooltip, und in einem Screenshot grundsätzlich unsichtbar. Der erste Entwurf dieses Vertrags forderte ihn, weil er in `strings.ts` steht; sichtbar ist stattdessen der Greifpunkt. |
+| `sidebar-book.png` | detail | beide READMEs, § Usage | Das Panel im **Buch-Kontext**: Kontextzeile `BOOK NOTE`, der Buchtitel, Abschnitt `Chapters` mit allen fünf Kapiteln samt **Greifpunkten** und Status-Häkchen, und die drei Schaltflächen `Export as EPUB`, `Edit metadata`, `Consolidate to folder`. ⚠️ **Nicht** der Text `Drag to reorder · Alt+↑/↓` — der ist ein `title`-Attribut auf der Kapitelzeile (`sidebar-render.ts:124`), also ein Tooltip, und in einem Screenshot grundsätzlich unsichtbar. Der erste Entwurf dieses Vertrags forderte ihn, weil er in `strings.ts` steht; sichtbar ist stattdessen der Greifpunkt. |
 | `reorder.gif` | detail | beide READMEs, § Usage | Ein Kapitel wandert per `Alt+↓` an eine andere Position, **und die Embed-Zeile in der Notiz wandert sichtbar mit**. Ohne diese zweite Hälfte zeigt das GIF nur eine Liste, die sich sortiert — der Punkt ist, dass die Notiz die Quelle bleibt. ≤ 2 MB. Daneben liegt `reorder.mp4` (D13, readme-spec): `ffmpeg -i reorder.gif -vf "crop=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -pix_fmt yuv420p -crf 20 -movflags +faststart reorder.mp4` (H.264, gerade Kantenlängen); bei neuer Aufnahme neu erzeugen. |
 | `consolidate-modal.png` | feature | beide READMEs, § Usage | Das Bestätigungs-Modal `Consolidate to folder` mit der Zusammenfassungszeile (`Folder “…” · N chapter(s)`) und **beiden** Auswahlgruppen: Kapiteldateien `Copy (keep originals)` / `Move (originals relocate)` und Bilder `Full — cover + all chapter images` / `Cover only` / `None`. |
 | `settings.png` | detail | beide READMEs, § Configuration | Der vollständige Einstellungen-Tab mit allen Zeilen: `Help`, `Output destination` (die Zeile `Custom folder` erscheint nur beim eigenen Ordner), `Default book language`, `Theme`, `Themes folder`, `Custom CSS`, `Open sidebar on startup`, `Consolidate: chapter files`, `Cover generation`, `Consolidate: images`, `Use numbers at the start of a name for order`, `Working directory`, `Intro pages`, `Page titles in a folder book`. Hochformat — deshalb `detail` mit Vorschaubild. Das Fenster ist niedriger als der Tab; das Rezept hebt seine Höhe für die Aufnahme an (sonst kommt der Rest schwarz). |
@@ -38,7 +38,7 @@ Verbindlich ist der workspace-weite Bild-Standard in `_docs/readme/readme-spec.j
 
 > **Warum `sidebar-book.png` und `reorder.gif` in der Klasse `detail` stehen** und nicht, wie zuerst entworfen, in `feature`: Beide zeigen das Panel, und das Panel ist schmal und hoch (gemessen 276 px breit). Auf 820 px Anzeigebreite gebracht ergibt das ein Bild mit H/B 2.6 bzw. 2.2 — der Bild-Standard begrenzt `feature` auf 1.6, und zu Recht: ein überhohes Bild in voller Breite schiebt den Text aus dem Blick. `detail` ist genau für diesen Fall da (380-px-Vorschau, verlinkt auf die Vollauflösung). Die Klasse folgt der Form des Motivs, nicht der Wichtigkeit der Aussage.
 
-> **Warum `Alt+↓` und nicht die Ziehgeste**, obwohl das Ziehen die auffälligere Bedienung ist: Die Liste benutzt echtes HTML5-Drag-and-Drop (`li.draggable = true`, `dragstart` → `drop`, `sidebar-render.ts:77,96,119`), und synthetische Mausereignisse lösen das in Chromium **nicht** aus — ein per `Input.dispatchMouseEvent` „gezogenes" Kapitel bewegt sich nicht, der Lauf meldet aber Erfolg und schreibt ein GIF, auf dem nichts passiert. `Alt+↓` ist dieselbe Funktion über den zweiten, gleichwertigen Weg: eine echte, dokumentierte Bedienung (`view.dragHint` nennt beide), die deterministisch auslösbar ist. Die Bildunterschrift in der README nennt trotzdem beide Wege.
+> **Warum `Alt+↓` und nicht die Ziehgeste**, obwohl das Ziehen die auffälligere Bedienung ist: Die Liste benutzt echtes HTML5-Drag-and-Drop (`li.draggable = true`, `dragstart` → `drop`, `sidebar-render.ts:119,138`), und synthetische Mausereignisse lösen das in Chromium **nicht** aus — ein per `Input.dispatchMouseEvent` „gezogenes" Kapitel bewegt sich nicht, der Lauf meldet aber Erfolg und schreibt ein GIF, auf dem nichts passiert. `Alt+↓` ist dieselbe Funktion über den zweiten, gleichwertigen Weg: eine echte, dokumentierte Bedienung (`view.dragHint` nennt beide), die deterministisch auslösbar ist. Die Bildunterschrift in der README nennt trotzdem beide Wege.
 
 ### Nicht aufnehmbar: das Ordner-Kontextmenü (Stand 2026-08-30)
 
@@ -65,7 +65,7 @@ Damit die Bildinhalte prüfbar sind, ohne den Prüfling zu raten. Englische Fass
 
 | Schlüssel | Text |
 |---|---|
-| `view.title` | EPUB Exporter |
+| `view.title` | Export sidebar |
 | `view.context.book` | Book note |
 | `view.context.note` | Note |
 | `view.chaptersLabel` | Chapters |
@@ -77,14 +77,16 @@ Damit die Bildinhalte prüfbar sind, ohne den Prüfling zu raten. Englische Fass
 | `modal.consolidate.title` | Consolidate to folder |
 | `modal.consolidate.summary` | Folder “{0}” · {1} chapter(s) |
 | `modal.consolidate.confirm` | Consolidate |
-| `cmd.exportFolder` | Export folder as EPUB |
-| `cmd.importFolder` | Import folder as book |
-| `settings.output.name` | Output destination |
-| `settings.customFolder.name` | Custom folder |
+| `cmd.openSidebar` | Open export sidebar |
+| `cmd.createEpub` | Create EPUB |
+| `cmd.consolidate` | Consolidate book to folder |
+| `view.context.folder` | Folder |
+| `view.folder.import` | Create book note from folder |
 | `settings.language.name` | Default book language |
-| `settings.openSidebar.name` | Open sidebar on startup |
 | `settings.consolidateChapter.name` | Consolidate: chapter files |
 | `settings.consolidateAsset.name` | Consolidate: images |
+
+Die Zeilen `Help`, `Output destination`, `Custom folder`, `Theme`, `Themes folder`, `Custom CSS` und `Open sidebar on startup` kommen aus den Kit-Bausteinen (`src/vendor/kit*`), nicht aus `strings.ts` der App.
 
 ## Reproduktion
 
