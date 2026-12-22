@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/epub-exporter/core/uuid.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/epub-exporter/core/uuid.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { bytesToHex } from "../../../kit/bytes-hex";
 
 // Generate an RFC-4122 v4 URN for the EPUB dc:identifier.

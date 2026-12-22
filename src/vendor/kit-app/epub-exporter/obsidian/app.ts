@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/epub-exporter/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/epub-exporter/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, TFile, TFolder, Menu, WorkspaceLeaf, type App, type Plugin } from "obsidian";
 import { EXPORT_PROGRESS_STRINGS_DE, EXPORT_PROGRESS_STRINGS_EN, isExportCancelled, startExportProgress, type ExportProgress } from "../../../kit-obsidian/export-progress";
 import { readObsidianLanguage } from "../../../kit-obsidian/plugin-language";

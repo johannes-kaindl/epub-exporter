@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/epub-exporter/core/sidebar-model.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/epub-exporter/core/sidebar-model.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { parseEmbedSpine } from "./spine-parser";
 import type { BookNode, BookTree } from "./folder-tree";
 

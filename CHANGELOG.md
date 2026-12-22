@@ -4,6 +4,14 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Documentation
+
+- Troubleshooting names the button "Create book note from folder"; README notes about mobile export and command names corrected.
+
+### Changed
+
+- The plugin is built with obsidian-kit 0.161.1 and code-kit 0.131.1.
+
 ## [0.15.1] — 2026-12-13
 
 ### Fixed
