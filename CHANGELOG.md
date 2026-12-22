@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [0.15.2] — 2026-12-22
+
 ### Documentation
 
 - Troubleshooting names the button "Create book note from folder"; README notes about mobile export and command names corrected.
