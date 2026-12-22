@@ -82,7 +82,7 @@ No message appears; the export succeeds, but the book has one chapter — the bo
 
 > A book note already exists in that folder.
 
-**Cause:** **Import folder as book** would create a second book note next to an existing one.
+**Cause:** **Create book note from folder** would create a second book note next to an existing one.
 
 **Fix:** open the existing book note, or move it out of the folder first.
 
