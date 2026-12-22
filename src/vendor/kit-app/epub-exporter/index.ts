@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.152.0, src/apps/epub-exporter/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/epub-exporter/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** EPUB Exporter als App im Kit (Welle 42): Notiz, Buch-Notiz (`![[embeds]]` als Kapitelfolge) oder Ordner als EPUB3, mit Seitenleiste, Befehlen am Obsidian-CLI, Konsolidieren, Ordner-Import und Titelbild über `local-image-generator`.
  *  Das Plugin im Repo trägt nur Manifest, `main.ts` (Klasse `extends Plugin`, ruft `mountEpubExporter`), `styles.css` (`EPUB_EXPORTER_CSS` aus `./styles` und die Kit-Bausteine) und Doku.
  *  Kein Export über das Haupt-Barrel; vendort wird `src/apps/epub-exporter/` nach `src/vendor/kit-app/epub-exporter/`. Aufbau: `core/` (rein, node-testbar) und `obsidian/` (Laufzeit); Unbekanntes degradiert `core/dom-to-xhtml`, statt abzubrechen.
@@ -9,6 +9,7 @@ import { EpubExporterApp } from "./obsidian/app";
 import type { SidebarBridge } from "./obsidian/hub-view";
 import type { EpubExporterSettings } from "./obsidian/settings";
 import { EPUB_EXPORTER_STRINGS } from "./strings";
+import { watchExternalSettings } from "../../kit-obsidian/external-settings";
 
 export { EPUB_EXPORTER_STRINGS, EPUB_EXPORTER_STRINGS_EN, EPUB_EXPORTER_STRINGS_DE } from "./strings";
 export { EpubExporterApp } from "./obsidian/app";
@@ -40,6 +41,9 @@ export async function mountEpubExporter(plugin: Plugin): Promise<EpubExporterApp
     openHub: { value: () => app.openHub(), configurable: true },
     makeBridge: { value: () => app.makeBridge(), configurable: true },
   });
+  // Vor dem ersten loadData: Sync vom anderen Gerät neu einlesen (Kit `external-settings`).
+  const external = watchExternalSettings(plugin, () => app.settings, (data) => { app.reloadSettings(data); });
   await app.load();
+  external.ready();
   return app;
 }

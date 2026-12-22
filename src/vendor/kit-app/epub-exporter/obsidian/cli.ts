@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.152.0, src/apps/epub-exporter/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/epub-exporter/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`epub-exporter:<name>`), under the contract of the kit (`cli-actions`).
 // Each action translates parameters into the call the surface makes and the result into an answer; the work itself is in
 // `export.ts`, `book-frontmatter.ts` and `sidebar-bridge.ts`. The answers are English and do not go through the plugin's i18n.
@@ -8,7 +8,7 @@ import { cliAttachmentPathRefusal, cliDestinationName, cliHiddenWindowRefusal, c
 import { linkSourcesTo } from "../../../kit/link-sources";
 import { renderNoteFindingMessage } from "../../../kit-obsidian/render-note-strings";
 import { EXPORT_THEME_STRINGS_EN, exportThemeProblemText } from "../../../kit-obsidian/theme-export";
-import { CliActionError, cliStateText, type CliOutcome } from "../../../kit/cli-contract";
+import { cliCount, CliActionError, cliStateText, type CliOutcome } from "../../../kit/cli-contract";
 import type { BookSource } from "./book-assembler";
 import { previewBookFrontmatter, insertBookFrontmatter, type InsertFrontmatterResult } from "./book-frontmatter";
 import {
@@ -64,7 +64,6 @@ function pointedAt(app: App, settings: EpubExporterSettings, target: CliTarget):
   };
 }
 
-const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function sourceData(pointed: Pointed): Record<string, unknown> {
   return { source_path: pointed.source.path, from_work_copy: pointed.fromWorkCopy };
@@ -84,7 +83,7 @@ async function listChapters(app: App, settings: EpubExporterSettings, ports: Exp
   const { book, title } = await planExport(ports, pointed.source);
   const chapters = book.chapters.map((c) => ({ title: c.title, source: c.sourcePath }));
   return {
-    summary: `${active ? "The active note " : ""}${pointed.label} would export as "${title}" with ${plural(chapters.length, "chapter")}.`,
+    summary: `${active ? "The active note " : ""}${pointed.label} would export as "${title}" with ${cliCount(chapters.length, "chapter")}.`,
     details: [
       ...chapters.map((c, i) => `${i + 1}. ${c.title} (${c.source})`),
       ...book.missing.map((m) => `missing: ${m}`),
@@ -122,7 +121,7 @@ async function previewExport(app: App, settings: EpubExporterSettings, ports: Ex
   const { path, replaces } = destination;
   const chapters = plan.book.chapters.length;
   return {
-    summary: `Would export ${pointed.label} to ${path} (${plural(chapters, "chapter")}${replaces ? ", replacing the file there" : ""}).`,
+    summary: `Would export ${pointed.label} to ${path} (${cliCount(chapters, "chapter")}${replaces ? ", replacing the file there" : ""}).`,
     details: plan.book.missing.map((m) => `missing: ${m}`),
     effect: replaces ? "changed" : "created",
     paths: [path],
@@ -142,7 +141,7 @@ async function doExport(app: App, settings: EpubExporterSettings, ports: ExportP
   }));
   const themeProblems = result.themeProblems.map((p) => exportThemeProblemText(EXPORT_THEME_STRINGS_EN, p));
   return {
-    summary: `Exported ${pointed.label} to ${path} (${plural(result.chapterCount, "chapter")}${result.replaced ? ", replacing the file there" : ""}).`,
+    summary: `Exported ${pointed.label} to ${path} (${cliCount(result.chapterCount, "chapter")}${result.replaced ? ", replacing the file there" : ""}).`,
     details: [
       ...result.missing.map((m) => `missing: ${m}`),
       ...(result.theme === null ? [] : [`theme: ${cliStateText(result.theme)}`]),
@@ -193,10 +192,10 @@ function consolidateOutcome(note: string, { plan, folderPath }: PreparedConsolid
   const chapters = plan.chapters.map((c) => ({ from: c.sourcePath, to: `${folderPath}/${c.targetName}` }));
   const verb = mode === "move" ? (done ? "Moved" : "Would move") : (done ? "Copied" : "Would copy");
   return {
-    summary: `${verb} the book ${note} into ${folderPath} (${plural(chapters.length, "chapter")}).`,
+    summary: `${verb} the book ${note} into ${folderPath} (${cliCount(chapters.length, "chapter")}).`,
     details: [
       ...chapters.map((c) => `${c.from} -> ${c.to}`),
-      ...(plan.skipped > 0 ? [`missing: ${plural(plan.skipped, "embed")} without a note, left as written`] : []),
+      ...(plan.skipped > 0 ? [`missing: ${cliCount(plan.skipped, "embed")} without a note, left as written`] : []),
     ],
     effect: mode === "move" ? "changed" : "created",
     paths: [`${folderPath}/${plan.bookNoteName}`, ...chapters.map((c) => c.to), ...plan.assets.map((a) => `${folderPath}/${a.targetName}`)],
@@ -225,7 +224,7 @@ function consolidateAction(settings: () => EpubExporterSettings, mode: ChapterMo
       const { note, prepared } = await preparedConsolidate(call.app, settings(), call);
       const linkedFrom = mode === "move" ? linkingNotes(call.app, note, prepared) : null;
       const result = await runPreparedConsolidate(call.app, prepared, mode);
-      if (result.errors.length > 0) throw new Error(`${plural(result.errors.length, "problem")} in ${result.folderPath}: ${result.errors.join("; ")}`);
+      if (result.errors.length > 0) throw new Error(`${cliCount(result.errors.length, "problem")} in ${result.folderPath}: ${result.errors.join("; ")}`);
       return consolidateOutcome(note, prepared, mode, true, linkedFrom);
     },
   };

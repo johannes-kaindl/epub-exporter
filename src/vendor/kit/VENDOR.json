@@ -1,11 +1,11 @@
 {
   "source": "code-kit",
-  "version": "0.124.0",
-  "sha": "8bc6332",
-  "vendored": "decode-entities.ts, fnv1a.ts, text-clip.ts, crc32.ts, filename-template.ts, folder-scope.ts, fold-case.ts, heading-title.ts, i18n.ts, link-resolver.ts, name-order.ts, rel-path.ts, settings.ts, split-list.ts, string-list.ts, run-exclusive.ts, timeout.ts, error-message.ts, fences.ts, html-escape.ts, ensure-dir.ts, is-record.ts, media-registry.ts, sha256.ts, zip.ts, debounce.ts, filename-policy.ts, data-url.ts, cli-contract.ts, theme-registry.ts, theme-css-check.ts, theme-vars.ts, theme-roles.ts, print-profile.ts, css-color.ts, css-rules.ts, regexp-escape.ts, safe-markdown.ts, settings_schema.ts, num.ts, frontmatter-field.ts, folder-tree.ts, run-state.ts, cooperative-yield.ts, bytes-equal.ts, bytes-hex.ts, text-window.ts, code-spans.ts, svg-size.ts, macrotask-pause.ts, svg-guard.ts",
+  "version": "0.131.0",
+  "sha": "bd1495a",
+  "vendored": "decode-entities.ts, fnv1a.ts, text-clip.ts, crc32.ts, filename-template.ts, folder-scope.ts, fold-case.ts, heading-title.ts, i18n.ts, link-resolver.ts, name-order.ts, rel-path.ts, settings.ts, split-list.ts, string-list.ts, run-exclusive.ts, timeout.ts, error-message.ts, fences.ts, html-escape.ts, ensure-dir.ts, is-record.ts, media-registry.ts, sha256.ts, zip.ts, debounce.ts, filename-policy.ts, data-url.ts, cli-contract.ts, theme-registry.ts, theme-css-check.ts, theme-vars.ts, theme-roles.ts, print-profile.ts, css-color.ts, css-rules.ts, regexp-escape.ts, safe-markdown.ts, settings_schema.ts, num.ts, frontmatter-field.ts, folder-tree.ts, run-state.ts, cooperative-yield.ts, bytes-equal.ts, bytes-hex.ts, text-window.ts, code-spans.ts, svg-size.ts, iso-date.ts, list-summary.ts, validate-input.ts, crop.ts, macrotask-pause.ts, svg-guard.ts",
   "note": "Verbatim snapshot aus festen Git-Refs (CORE-META-22: feste Ref, nicht Arbeitsstand); den Stand nennen `version` und `obsidian_kit_version` samt Einzelpins in `vendored`, die Pins stehen in tools/kit-sync.json. Never hand-edit. Re-vendor via tools/sync-kit.sh. kit-obsidian/ hat eine eigene VENDOR.json.",
-  "obsidian_kit_version": "0.152.0",
-  "obsidian_kit_sha": "ba792f8",
-  "obsidian_kit_vendored": "link-sources.ts, frontmatter.ts, frontmatter-patch.ts, vault-path.ts, mermaid-wait.ts, export-freeze.ts, link-target.ts, filename-sanitizer-source.ts, output-target.ts, shared-settings.ts, folder-hide.ts, font-fallback.ts, code-blocks.ts",
+  "obsidian_kit_version": "0.160.0",
+  "obsidian_kit_sha": "4e7ead8",
+  "obsidian_kit_vendored": "link-sources.ts, frontmatter.ts, frontmatter-patch.ts, vault-path.ts, mermaid-wait.ts, export-freeze.ts, link-target.ts, filename-sanitizer-source.ts, output-target.ts, shared-settings.ts, folder-hide.ts, font-fallback.ts, folder-copy.ts, image-generation-api.ts, describe-provider.ts, drawpad-provider.ts, image-gen-provider.ts, ocr-provider.ts, pseudonymizer-source.ts, tasknotes-provider.ts, tasknotes-source.ts, tool-provider.ts, vault-crews-source.ts, code-blocks.ts",
   "license": "AGPL-3.0-or-later"
 }

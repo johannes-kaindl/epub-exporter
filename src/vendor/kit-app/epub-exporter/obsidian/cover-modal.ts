@@ -1,11 +1,11 @@
-// vendored from obsidian-kit@0.152.0, src/apps/epub-exporter/obsidian/cover-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/epub-exporter/obsidian/cover-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, Modal, Setting } from "obsidian";
 import {
   coverSizeOptions,
   defaultCoverSize,
   type CoverSize,
-  type ImageApiStatus,
 } from "../core/image-api";
+import type { ImageApiStatus } from "../../../kit/image-generation-api";
 import { t } from "../../../kit/i18n";
 import { buildStatus, paintStatus, type StatusParts, type StatusPhase } from "../../../kit-obsidian/status-indicator";
 

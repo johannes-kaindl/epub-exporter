@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.152.0"
+      "ref": "0.160.0"
     },
     "code-kit": {
-      "ref": "0.124.0"
+      "ref": "0.131.0"
     }
   },
   "targets": [
@@ -61,7 +61,11 @@
         "bytes-hex",
         "text-window",
         "code-spans",
-        "svg-size"
+        "svg-size",
+        "iso-date",
+        "list-summary",
+        "validate-input",
+        "crop"
       ]
     },
     {
@@ -95,7 +99,18 @@
         "output-target",
         "shared-settings",
         "folder-hide",
-        "font-fallback"
+        "font-fallback",
+        "folder-copy",
+        "image-generation-api",
+        "describe-provider",
+        "drawpad-provider",
+        "image-gen-provider",
+        "ocr-provider",
+        "pseudonymizer-source",
+        "tasknotes-provider",
+        "tasknotes-source",
+        "tool-provider",
+        "vault-crews-source"
       ],
       "rewrite": [
         [
@@ -161,7 +176,11 @@
         "replace-file-safely",
         "mermaid-svg",
         "rasterize-svg",
-        "raster-canvas"
+        "raster-canvas",
+        "capability-apis",
+        "empty-state",
+        "external-settings",
+        "plugin-settings"
       ],
       "rewrite": [
         [
@@ -223,7 +242,6 @@
         "spine-parser",
         "spine-reorder",
         "uuid",
-        "work-copy",
         "book-theme"
       ],
       "rewrite": [
@@ -257,7 +275,6 @@
         "deps",
         "export",
         "hub-view",
-        "image-api",
         "import",
         "output",
         "settings",

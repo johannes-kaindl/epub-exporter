@@ -1,4 +1,5 @@
-// vendored from obsidian-kit@0.152.0, src/apps/epub-exporter/obsidian/sidebar-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/epub-exporter/obsidian/sidebar-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { renderEmptyState } from "../../../kit-obsidian/empty-state";
 import { setIcon, Platform } from "obsidian";
 import { FolderPreview, SidebarModel } from "../core/sidebar-model";
 import { t } from "../../../kit/i18n";
@@ -31,10 +32,10 @@ const MAX_INDENT_DEPTH = 6;
 
 /** The sentence for each reason there is no working copy; the sidebar shows it, and so does a click that would have made one. */
 export const NO_COPY_TEXT = {
-  "no-workdir": "view.folder.copyNo.noWorkdir",
-  "invalid-workdir": "view.folder.copyNo.invalidWorkdir",
-  "inside-workdir": "view.folder.copyNo.insideWorkdir",
-  "contains-workdir": "view.folder.copyNo.containsWorkdir",
+  "no-base": "view.folder.copyNo.noWorkdir",
+  "invalid-base": "view.folder.copyNo.invalidWorkdir",
+  "inside-base": "view.folder.copyNo.insideWorkdir",
+  "contains-base": "view.folder.copyNo.containsWorkdir",
 } as const;
 
 function headerTitle(context: SidebarModel["context"]): string {
@@ -71,10 +72,10 @@ export function renderSidebar(
   }
 
   if (model.context === "none") {
-    root.createDiv({ cls: "epub-sb-empty", text: t("view.empty") });
+    const empty = renderEmptyState(root, { classPrefix: "epub-sb", text: t("view.empty") });
     // The way in for someone who has no book note yet: a sentence, not a button (UI-STANDARD § 8
     // Empty-State). The command name is the palette's own string, so the two cannot drift apart.
-    root.createDiv({ cls: "epub-sb-empty epub-sb-empty-hint", text: t("view.emptyHint", t("cmd.insertFrontmatter")) });
+    empty.createEl("p", { cls: "epub-sb-empty-hint", text: t("view.emptyHint", t("cmd.insertFrontmatter")) });
     return;
   }
 
@@ -243,7 +244,7 @@ function renderFolder(root: HTMLElement, folder: FolderPreview, handlers: Sideba
   root.createDiv({ cls: "epub-sb-hint", text: t("view.folder.hint") });
 
   if (folder.rows.length === 0) {
-    root.createDiv({ cls: "epub-sb-empty", text: t("view.folder.empty") });
+    renderEmptyState(root, { classPrefix: "epub-sb", text: t("view.folder.empty") });
   } else {
     const list = root.createEl("ul", { cls: "epub-sb-tree" });
     for (const row of folder.rows) {

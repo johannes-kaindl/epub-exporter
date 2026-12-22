@@ -1,4 +1,5 @@
-// vendored from obsidian-kit@0.152.0, src/apps/epub-exporter/obsidian/book-assembler.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/epub-exporter/obsidian/book-assembler.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { noteName } from "../../../kit/rel-path";
 import { Book, Chapter, ImageAsset, TocEntry } from "../core/model";
 import { parseBookMetadata, isBookNote, chapterTitleOf } from "../core/frontmatter";
 import { parseEmbedSpine } from "../core/spine-parser";
@@ -110,22 +111,17 @@ function tocFromTree(tree: BookTree, indexOf: (path: string) => number): TocEntr
   return toc;
 }
 
-function basenameNoExt(path: string): string {
-  return path.replace(/\.md$/i, "").split("/").pop() ?? path;
-}
-
 function chapterFileName(index: number): string {
   return `chapter-${String(index + 1).padStart(2, "0")}.xhtml`;
 }
 
 function linkKeysFor(path: string): string[] {
   const noExt = path.replace(/\.md$/i, "");
-  return [noExt.toLowerCase(), basenameNoExt(path).toLowerCase()];
+  return [noExt.toLowerCase(), noteName(path).toLowerCase()];
 }
 
 function normalizeLinkTarget(target: string): string {
-  const path = (parseLinkTarget(target)?.path ?? "").replace(/\.md$/i, "").trim();
-  return (path.split("/").pop() ?? path).toLowerCase();
+  return noteName((parseLinkTarget(target)?.path ?? "").trim()).toLowerCase();
 }
 
 function chapterTitle(note: NoteData): string {

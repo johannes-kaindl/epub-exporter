@@ -1,10 +1,10 @@
-// vendored from obsidian-kit@0.152.0, src/apps/epub-exporter/obsidian/sidebar-bridge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/epub-exporter/obsidian/sidebar-bridge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App } from "obsidian";
 import { resolveLinkTarget } from "../../../kit-obsidian/resolve-link";
 import { SidebarSnapshot, WorkCopyState, buildBookChapters, buildFolderRows } from "../core/sidebar-model";
 import { isBookNote, parseBookMetadata, stripFrontmatter, chapterTitleOf } from "../core/frontmatter";
 import { buildBookTree, fileInputFromNote } from "../core/folder-tree";
-import { workCopyPath } from "../core/work-copy";
+import { folderCopyTarget } from "../../../kit/folder-copy";
 import { createAssemblerDeps } from "./deps";
 import { EpubExporterSettings, toFolderBookOptions } from "./settings";
 import { resolveTargetFile } from "./hub-view";
@@ -38,7 +38,7 @@ export async function buildSnapshot(app: App, defaultLanguage: string): Promise<
 /** Where a folder is read from and what its working copy is doing. The preview and the export both ask here, so what the
  *  panel shows is what the export reads: the copy while the switch is on and the copy exists, else the original. */
 export function resolveFolderSource(app: App, folderPath: string, settings: EpubExporterSettings): { sourcePath: string; workCopy: WorkCopyState } {
-  const copy = workCopyPath(settings.workDir, folderPath);
+  const copy = folderCopyTarget(settings.workDir, folderPath);
   const workCopy: WorkCopyState = copy.ok
     ? { available: true, enabled: settings.useWorkCopy, path: copy.path, exists: app.vault.getAbstractFileByPath(copy.path) !== null }
     : { available: false, reason: copy.reason };

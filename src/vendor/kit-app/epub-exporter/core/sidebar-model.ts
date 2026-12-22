@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.152.0, src/apps/epub-exporter/core/sidebar-model.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/epub-exporter/core/sidebar-model.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { parseEmbedSpine } from "./spine-parser";
 import type { BookNode, BookTree } from "./folder-tree";
 
@@ -19,7 +19,7 @@ export interface FolderPreviewRow {
 
 /** Whether the folder can be worked on as a copy in the working directory, and where that stands. */
 export type WorkCopyState =
-  | { available: false; reason: "no-workdir" | "invalid-workdir" | "inside-workdir" | "contains-workdir" }
+  | { available: false; reason: "no-base" | "invalid-base" | "inside-base" | "contains-base" }
   | { available: true; enabled: boolean; path: string; exists: boolean };
 
 export interface FolderPreview {
@@ -114,7 +114,7 @@ export function buildSidebarModel(
       missingCount: 0,
       canReorder: false,
       canGenerateCover: false,
-      folder: snap.folder ?? { rows: [], hiddenCount: 0, sourcePath: "", workCopy: { available: false, reason: "no-workdir" } },
+      folder: snap.folder ?? { rows: [], hiddenCount: 0, sourcePath: "", workCopy: { available: false, reason: "no-base" } },
     };
   }
   const missingCount = snap.chapters.filter((c) => c.status === "missing").length;

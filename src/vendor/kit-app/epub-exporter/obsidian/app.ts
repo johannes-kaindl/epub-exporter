@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.152.0, src/apps/epub-exporter/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/epub-exporter/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, TFile, TFolder, Menu, WorkspaceLeaf, type App, type Plugin } from "obsidian";
 import { EXPORT_PROGRESS_STRINGS_DE, EXPORT_PROGRESS_STRINGS_EN, isExportCancelled, startExportProgress, type ExportProgress } from "../../../kit-obsidian/export-progress";
 import { readObsidianLanguage } from "../../../kit-obsidian/plugin-language";
@@ -18,8 +18,8 @@ import { getLang, pickLang, t } from "../../../kit/i18n";
 import { EpubHubView, VIEW_TYPE_EPUB_HUB, resolveTargetFile, SidebarBridge } from "./hub-view";
 import { NO_COPY_TEXT } from "./sidebar-render";
 import { buildFolderSnapshot, buildSnapshot, resolveFolderSource } from "./sidebar-bridge";
-import { planWorkCopy, workCopyPath } from "../core/work-copy";
-import { collectVaultEntries, createWorkCopyPort, executeWorkCopy } from "./work-copy";
+import { executeFolderCopy, folderCopyTarget, planFolderCopy } from "../../../kit/folder-copy";
+import { collectVaultEntries, createWorkCopyPort, WORK_COPY_TEMP_SUFFIX } from "./work-copy";
 import { buildConsolidatePlan } from "../core/consolidate-plan";
 import { prepareConsolidate, runPreparedConsolidate, gatherConsolidateInput } from "./consolidate";
 import { ShareFailedError } from "./output";
@@ -29,13 +29,13 @@ import { openSidebarView } from "../../../kit-obsidian/sidebar-view";
 import { buildImportPlan } from "../core/import-plan";
 import { ConsolidateModal } from "./consolidate-modal";
 import { CoverModal } from "./cover-modal";
-import { readImageApi } from "./image-api";
+import { readImageGenerationApi } from "../../../kit-obsidian/capability-apis";
 import { createCoverPort, generateCoverFor } from "./cover";
 import { insertBookFrontmatter } from "./book-frontmatter";
 import { cliState, epubCliActions } from "./cli";
 import { registerCliActions } from "../../../kit-obsidian/cli-actions";
 import { buildCoverPrompt } from "../core/cover-prompt";
-import { ensureImageApiReady } from "../core/image-api";
+import { ensureImageGenerationReady } from "../../../kit/image-generation-api";
 import { reorderSpine } from "../core/spine-reorder";
 import {
   isBookNote,
@@ -56,6 +56,8 @@ export class EpubExporterApp {
     this.app = plugin.app;
   }
 
+  private settingTab: EpubSettingTab | null = null;
+
   async load(): Promise<void> {
     await this.loadSettings();
 
@@ -63,6 +65,7 @@ export class EpubExporterApp {
     const themes: ThemeSourceStore = bookThemeStore(this.app, () => this.settings);
     const settingTab = new EpubSettingTab(this.app, this.plugin as unknown as Plugin & { settings: EpubExporterSettings; saveSettings: () => Promise<void> }, themes);
     this.plugin.addSettingTab(settingTab);
+    this.settingTab = settingTab;
     // The cover row says whether the image provider is there: that is another plugin's state, so the list is read again whenever the tab shows.
     this.plugin.register(installUpdateOnShow(settingTab));
     // The shared output target (Settings Assistant) can change while the tab is open: the rows show the value that applies.
@@ -87,7 +90,7 @@ export class EpubExporterApp {
         const fm = f ? (this.app.metadataCache.getFileCache(f)?.frontmatter ?? {}) : {};
         // Gated on the provider too, not just on the note: a command that is
         // listed but always fails is worse than one that is not listed.
-        const ok = !!f && isBookNote(fm) && readImageApi(this.app) !== null;
+        const ok = !!f && isBookNote(fm) && readImageGenerationApi(this.app) !== null;
         if (ok && !checking && f) void this.generateCover(f);
         return ok;
       },
@@ -140,7 +143,17 @@ export class EpubExporterApp {
   }
 
   async loadSettings(): Promise<void> {
-    const raw: unknown = await this.plugin.loadData();
+    this.readSettings(await this.plugin.loadData());
+  }
+
+  /** data.json kam von außen (Sync): derselbe Prüfweg wie beim Start, ohne zu speichern. */
+  reloadSettings(data: Record<string, unknown>): void {
+    this.readSettings(data);
+    if (this.settingTab) refreshSettingsTab(this.settingTab);
+    void this.refreshHub();
+  }
+
+  private readSettings(raw: unknown): void {
     this.settings = coerceSettings(raw);
     // Fresh install (no persisted language yet): default the book language to
     // Obsidian's UI language (de/en) instead of the static "en" fallback. An
@@ -177,11 +190,12 @@ export class EpubExporterApp {
   private async createWorkCopy(): Promise<void> {
     const selection = this.folderSelection;
     if (selection === null) return;
-    const copy = workCopyPath(this.settings.workDir, selection);
+    const copy = folderCopyTarget(this.settings.workDir, selection);
     if (!copy.ok) { new Notice(t(NO_COPY_TEXT[copy.reason])); return; }
     try {
-      const plan = planWorkCopy(collectVaultEntries(this.app), selection, copy.path);
-      const res = await executeWorkCopy(createWorkCopyPort(this.app), plan, copy.path);
+      const plan = planFolderCopy(collectVaultEntries(this.app), selection, copy.path);
+      if (plan === null) throw new Error(`no folder to copy: ${selection}`);
+      const res = await executeFolderCopy(createWorkCopyPort(this.app), plan, copy.path, WORK_COPY_TEMP_SUFFIX);
       new Notice(t(res.created ? "notice.workCopyCreated" : "notice.workCopyExists", copy.path));
     } catch (e) {
       console.error("EPUB Exporter: working copy failed", e);
@@ -211,7 +225,7 @@ export class EpubExporterApp {
   private previewedFolders(): string[] {
     const selection = this.folderSelection;
     if (selection === null) return [];
-    const copy = workCopyPath(this.settings.workDir, selection);
+    const copy = folderCopyTarget(this.settings.workDir, selection);
     return copy.ok ? [selection, copy.path] : [selection];
   }
 
@@ -332,10 +346,10 @@ export class EpubExporterApp {
     const fm = (this.app.metadataCache.getFileCache(file)?.frontmatter ?? {}) as Record<string, unknown>;
     if (!isBookNote(fm)) { new Notice(t("notice.notBookNote")); return; }
 
-    const api = readImageApi(this.app);
+    const api = readImageGenerationApi(this.app);
     if (!api) { new Notice(t("notice.cover.noProvider")); return; }
 
-    const status = await ensureImageApiReady(api);
+    const status = await ensureImageGenerationReady(api);
     if (!status.ready) { new Notice(this.coverFailureNotice(status.reason ?? "failed")); return; }
 
     const meta = parseBookMetadata(fm, {
@@ -357,7 +371,7 @@ export class EpubExporterApp {
 
   private async runCoverGeneration(
     file: TFile,
-    api: NonNullable<ReturnType<typeof readImageApi>>,
+    api: NonNullable<ReturnType<typeof readImageGenerationApi>>,
     choice: { prompt: string; size: { width: number; height: number } },
     modal: CoverModal,
     /** The text the dialog was opened with. */
@@ -469,7 +483,7 @@ export class EpubExporterApp {
   makeBridge(): SidebarBridge {
     return {
       snapshot: () => this.snapshotForSidebar(),
-      canGenerateCover: () => readImageApi(this.app) !== null,
+      canGenerateCover: () => readImageGenerationApi(this.app) !== null,
       previewedFolders: () => this.previewedFolders(),
       handlers: {
         onFolderExport: () => this.exportSelectedFolder(),

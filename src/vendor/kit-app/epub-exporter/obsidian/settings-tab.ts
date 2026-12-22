@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.152.0, src/apps/epub-exporter/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/epub-exporter/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { exportThemeSettingStrings } from "../../../kit-obsidian/theme-export";
 import { App, Plugin, PluginSettingTab, SettingDefinitionItem } from "obsidian";
 import { EpubExporterSettings } from "./settings";
@@ -6,7 +6,7 @@ import { getLang, t } from "../../../kit/i18n";
 import { themeSettingDefinitions } from "../../../kit-obsidian/theme-settings";
 import type { ThemeSourceStore } from "../../../kit-obsidian/theme-source-store";
 import { BOOK_THEME_FRONTMATTER } from "./theme";
-import { readImageApi } from "./image-api";
+import { readImageGenerationApi } from "../../../kit-obsidian/capability-apis";
 import { outputDestinationSettingDefinitions } from "../../../kit-obsidian/output-destination-setting";
 import { installSettingsOverviewRefresh, settingsOverviewDefinitions, type SettingsArea } from "../../../kit-obsidian/settings-overview";
 import { openSidebarOnStartupSettingDefinition } from "../../../kit-obsidian/sidebar-view";
@@ -57,7 +57,7 @@ export class EpubSettingTab extends PluginSettingTab {
           {
             // No control: this row only says why the cover command and button are there or missing.
             name: t("settings.cover.name"),
-            desc: readImageApi(this.app) ? t("settings.cover.available") : t("settings.cover.missing"),
+            desc: readImageGenerationApi(this.app) ? t("settings.cover.available") : t("settings.cover.missing"),
           },
         ],
       },

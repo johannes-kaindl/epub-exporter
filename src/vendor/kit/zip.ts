@@ -1,4 +1,4 @@
-// vendored from code-kit@0.124.0, src/ts/pure/zip.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.131.0, src/ts/pure/zip.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** ZIP ohne Kompression (Methode „stored“) mit UTF-8-Kennzeichen — obsidian-frei, ohne I/O, ohne Uhr, ohne Zufall.
  *
  *  Herkunft: epub-exporter `src/core/zip-writer.ts:15` (`createZip`); bestellt vom hypertext-exporter (Spec 2026-11-18,
@@ -12,6 +12,9 @@
  *  - **UTF-8-Kennzeichen (Bit 11, `0x0800`)** im lokalen und im zentralen Kopf eines Eintrags, dessen Name ein Zeichen
  *    über U+007F enthält; reine ASCII-Namen tragen es nicht (so macht es auch Pythons `zipfile`). Die Namen sind immer
  *    UTF-8; ohne das Kennzeichen läse sie ein Entpacker nach der alten Zeichentafel (CP437), Umlaute würden zu Unsinn.
+ *  - **Ein Name mit Nicht-ASCII gilt außerdem als „von Unix“** (zentraler Kopf: version made by 3, Modus `0644`). Apples `unzip` 6.00
+ *    wandelt Namen eines Eintrags „von MS-DOS“ trotz Bit 11 aus der OEM-Zeichentafel um und kann die Datei dann nicht anlegen
+ *    (gemessen 2026-12-22, macOS; `ditto` las beide Formen richtig). ASCII-Einträge bleiben byte-gleich.
  *  - **EPUB:** wer `mimetype` zuerst übergibt, bekommt es als ersten, unkomprimierten Eintrag ohne Extra-Feld an Byte 0.
  *  - **Kein ZIP64:** mehr als 65 535 Einträge oder ein Eintrag oder das Ganze ab 4 GiB wirft einen `RangeError`.
  *  - **Pfade:** nicht leer, ohne `\`, ohne NUL, ohne führenden `/`, ohne Segment `..`, nicht doppelt (nach exakter
@@ -32,6 +35,11 @@ export interface ZipEntry {
 const DOS_TIME = 0;
 const DOS_DATE = 0x21;
 const UTF8_FLAG = 0x0800;
+/** "Made by" Unix (3), version 2.0, and the mode of a regular file `rw-r--r--` in the high half of the external attributes. */
+const UNIX_MADE_BY = 0x0314;
+const UNIX_FILE_0644 = 0x81a40000;
+/** A folder entry (name ends in `/`): `rwxr-xr-x` plus the DOS folder bit; without the `x` its content cannot be opened after unpacking. */
+const UNIX_FOLDER_0755 = 0x41ed0010;
 const U16_MAX = 0xffff;
 const U32_LIMIT = 0xffffffff;
 
@@ -91,7 +99,7 @@ export function createZip(entries: readonly ZipEntry[]): Uint8Array {
     const cen = new Uint8Array(46 + name.length);
     const cv = new DataView(cen.buffer);
     cv.setUint32(0, 0x02014b50, true);
-    cv.setUint16(4, 20, true);
+    cv.setUint16(4, flags ? UNIX_MADE_BY : 20, true);
     cv.setUint16(6, 20, true);
     cv.setUint16(8, flags, true);
     cv.setUint16(10, 0, true); // stored
@@ -105,7 +113,7 @@ export function createZip(entries: readonly ZipEntry[]): Uint8Array {
     cv.setUint16(32, 0, true);
     cv.setUint16(34, 0, true);
     cv.setUint16(36, 0, true);
-    cv.setUint32(38, 0, true);
+    cv.setUint32(38, !flags ? 0 : entry.path.endsWith("/") ? UNIX_FOLDER_0755 : UNIX_FILE_0644, true);
     cv.setUint32(42, offset, true);
     cen.set(name, 46);
     central.push(cen);

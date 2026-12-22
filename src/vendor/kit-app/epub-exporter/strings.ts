@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.152.0, src/apps/epub-exporter/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/epub-exporter/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { defineStrings } from "../../kit/i18n";
 
 export const EPUB_EXPORTER_STRINGS_EN: Record<string, string> = {
@@ -67,7 +67,7 @@ export const EPUB_EXPORTER_STRINGS_EN: Record<string, string> = {
   "settings.folderPageTitle.heading": "First heading (file name if there is none)",
   "settings.folderPageTitle.filename": "File name",
   "cmd.openSidebar": "Open export sidebar",
-  "view.title": "EPUB Exporter",
+  "view.title": "Export sidebar",
   "view.context.book": "Book note",
   "view.context.note": "Note",
   "view.none.title": "No note selected",
@@ -191,7 +191,7 @@ export const EPUB_EXPORTER_STRINGS_DE: Record<string, string> = {
   "settings.folderPageTitle.heading": "Erste Überschrift (ohne Überschrift der Dateiname)",
   "settings.folderPageTitle.filename": "Dateiname",
   "cmd.openSidebar": "Export-Seitenleiste öffnen",
-  "view.title": "EPUB Exporter",
+  "view.title": "Export-Seitenleiste",
   "view.context.book": "Buch-Notiz",
   "view.context.note": "Notiz",
   "view.none.title": "Keine Notiz ausgewählt",

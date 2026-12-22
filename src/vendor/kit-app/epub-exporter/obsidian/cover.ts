@@ -1,10 +1,11 @@
-// vendored from obsidian-kit@0.152.0, src/apps/epub-exporter/obsidian/cover.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/epub-exporter/obsidian/cover.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { createExclusive } from "../../../kit-obsidian/path-reservation";
 import { App, base64ToArrayBuffer, normalizePath } from "obsidian";
 import { setCoverPath } from "../core/frontmatter";
 import { detectEol } from "../../../kit/text-window";
 import { splitFrontmatter } from "../../../kit/frontmatter";
 import { firstFreeName } from "../../../kit/filename-policy";
-import { ensureImageApiReady, type ImageApi, type ImageApiFailure } from "../core/image-api";
+import { ensureImageGenerationReady, type ImageApiResult, type ImageGenerationApi } from "../../../kit/image-generation-api";
 
 /**
  * Everything this flow needs from the vault, injected so the order of
@@ -28,7 +29,7 @@ export interface CoverInput {
 
 export type CoverResult =
   | { ok: true; imagePath: string; seed: number }
-  | { ok: false; reason: ImageApiFailure | "failed"; message?: string };
+  | { ok: false; reason: Extract<ImageApiResult, { ok: false }>["reason"]; message?: string };
 
 /** `Books/Salt Marsh.md` → `Books/Salt Marsh cover.png`, dodging existing files. */
 function freeCoverPath(port: CoverPort, notePath: string): string {
@@ -50,10 +51,10 @@ function freeCoverPath(port: CoverPort, notePath: string): string {
  */
 export async function generateCoverFor(
   port: CoverPort,
-  api: ImageApi,
+  api: ImageGenerationApi,
   input: CoverInput
 ): Promise<CoverResult> {
-  const state = await ensureImageApiReady(api);
+  const state = await ensureImageGenerationReady(api);
   if (!state.ready) return { ok: false, reason: state.reason ?? "failed" };
 
   const result = await api.generate({
@@ -90,7 +91,8 @@ export function createCoverPort(app: App): CoverPort {
       return app.vault.getAbstractFileByPath(normalizePath(path)) !== null;
     },
     async writeBinary(path, base64) {
-      await app.vault.createBinary(normalizePath(path), base64ToArrayBuffer(base64));
+      // Never overwrites, also when two calls target the same path at once.
+      if (!(await createExclusive(app, path, base64ToArrayBuffer(base64)))) throw new Error(`${path} already exists`);
     },
     async updateFrontmatter(notePath, fn) {
       const file = app.vault.getFileByPath(normalizePath(notePath));
