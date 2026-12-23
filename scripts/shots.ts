@@ -20,7 +20,7 @@
  * python3 ~/.claude/hooks/obsidian-cdp-lock.py acquire --label epub-exporter \
  *   --intent "README-Bilder" --exclusive focus --port <port> --ttl 900
  * npm run shots -- --port <port>                # alles aufnehmen
- * npm run shots -- --port <port> --only hero.png # ein Bild nachziehen
+ * npm run shots -- --port <port> --only settings.png # ein Bild nachziehen
  * npm run shots -- --list                       # Vertrag anzeigen
  * python3 ~/.claude/hooks/obsidian-cdp-lock.py release
  * ```
@@ -127,7 +127,7 @@ const SPINE = [
 
 interface Shot {
   name: string;
-  klasse: "hero" | "feature" | "detail";
+  klasse: "feature" | "detail";
   zeigt: string;
   nimm: (cdp: Cdp) => Promise<{ png: Buffer; thumb?: boolean } | null>;
 }
@@ -195,7 +195,7 @@ async function schliesseUeberlagerungen(cdp: Cdp): Promise<void> {
  */
 async function bereiteFensterVor(cdp: Cdp): Promise<boolean> {
   // Vertrauensdialog und Restricted Mode: `setEnable(true)` allein schliesst den DIALOG nicht
-  // (er stand im ersten Lauf mitten im hero-Bild) — die Bruecke erledigt beides.
+  // (er stand im ersten Lauf mitten im Bild) — die Bruecke erledigt beides.
   await bereiteInstanzVor(cdp, { pluginIds: [PLUGIN_ID], nurVault: VAULT_NAME });
   await schliesseUeberlagerungen(cdp);
 
@@ -254,20 +254,6 @@ async function ruhe(ms = 400): Promise<void> {
 // ---------------------------------------------------------------------------
 
 const SHOTS: Shot[] = [
-  {
-    name: "hero.png",
-    klasse: "hero",
-    zeigt: "Buch-Notiz im Lesemodus, daneben das Panel mit der Kapitelliste",
-    async nimm(cdp) {
-      await closeExtraLeaves(cdp);
-      await openPanel(cdp);
-      await openBook(cdp, "preview");
-      await ruhe(600);
-      // Ganzes Fenster: die Aussage ist das Nebeneinander von Buch und Panel, nicht eines
-      // von beiden. Querformat ist damit automatisch erfuellt (1440x900).
-      return { png: await capture(cdp) };
-    },
-  },
   {
     name: "sidebar-book.png",
     klasse: "detail",
@@ -402,7 +388,7 @@ const SHOTS: Shot[] = [
       // WIRKLICH veraendert: `Alt+↓` schreibt die neue Reihenfolge atomar in die
       // Buch-Notiz. Ohne das Zuruecksetzen zeigt jedes spaetere Bild die verwuerfelte
       // Reihenfolge, und zwar dauerhaft — der naechste Lauf beginnt dort, wo dieser
-      // aufhoerte, und schiebt sie weiter. Gemessen 2026-08-30: hero.png zeigte
+      // aufhoerte, und schiebt sie weiter. Gemessen 2026-08-30: ein spaeteres Bild zeigte
       // "01, 03, 04, 02, 05", und kein Messwert haette das gemeldet; nur das Bild.
       await cdp.evaluate(`
         const datei = app.vault.getAbstractFileByPath(${JSON.stringify(BOOK)});
@@ -593,7 +579,7 @@ async function aufnehmen(nur?: string): Promise<number> {
     await setAppConfig(cdp, "readableLineLength", true);
     // NICHT `showFrontmatter` — das ist der Quelltext-Editor. Im Lesemodus heisst der
     // Schluessel `propertiesInDocument`, und mit "visible" fuellte die Eigenschaften-
-    // Tabelle die obere Haelfte von hero.png, waehrend das Buch erst darunter anfing
+    // Tabelle die obere Haelfte des Bildes, waehrend das Buch erst darunter anfing
     // (gemessen 2026-08-30). Die Aussage des Bildes ist der Fliesstext, nicht das YAML.
     await setAppConfig(cdp, "propertiesInDocument", "hidden");
 

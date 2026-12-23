@@ -8,7 +8,7 @@ Exportiert Notizen als EPUB3 — eine einzelne Notiz oder ein ganzes Buch aus ei
 >
 > **Hinweis:** Diese Übersetzung folgt der englischen README. Bei Abweichungen gilt die englische Fassung.
 
-<p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/epub-exporter/main/docs/images/hero.png" width="820" alt="Eine Buch-Notiz in der Leseansicht: die eingebetteten Kapitel laufen als fortlaufender Text durch, rechts listet das EPUB-Exporter-Panel sie auf"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/epub-exporter/main/docs/images/hero-clip.webp" width="800" alt="Eine Buch-Notiz neben dem Panel von EPUB Exporter (englische Oberfläche); Alt+Pfeil runter schiebt ein Kapitel nach unten, die Einbettungen in der Notiz ziehen mit, ein Klick auf „Export as EPUB“ schreibt das Buch, und sein Inhaltsverzeichnis zeigt die neue Reihenfolge"></p>
 
 ## Features
 

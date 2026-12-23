@@ -6,7 +6,7 @@ Export notes as EPUB3 — a single note, or a whole book assembled from embedded
 
 > 🇬🇧 English · [🇩🇪 Deutsch](https://github.com/johannes-kaindl/epub-exporter/blob/main/README.de.md)
 
-<p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/epub-exporter/main/docs/images/hero.png" width="820" alt="A book note in reading view: the embedded chapters run on as continuous prose, with the EPUB Exporter panel listing them on the right"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/epub-exporter/main/docs/images/hero-clip.webp" width="800" alt="A book note beside the EPUB Exporter panel; Alt+arrow-down moves a chapter down, the embed lines in the note follow, a click on Export as EPUB writes the book, and its table of contents shows the new order"></p>
 
 ## Features
 

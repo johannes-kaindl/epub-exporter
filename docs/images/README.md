@@ -6,7 +6,7 @@ Geprüft wird der Vertrag automatisch: `readme_lint.py` (Workspace-Werkzeug) gle
 
 ## Status
 
-**Stand 2026-12-23: sechs Bilder aufgenommen** (fünf am 2026-08-30, `sidebar-folder.png` später), `shots:check` grün.
+**Stand 2026-12-23: fünf Bilder aufgenommen** (vier am 2026-08-30, `sidebar-folder.png` später), dazu der Clip im Kopf (`hero-clip.webp`, ersetzt `hero.png`), `shots:check` grün.
 
 **Ein offener Punkt:** `reorder.gif` ist 820×1781, davon rund die untere Hälfte leer. Der inhaltsbewusste Zuschnitt (`inhaltsBox`), der bei `sidebar-book.png` und `settings.png` greift, hilft hier nicht — die Lesefläche (`.markdown-preview-sizer`) ist selbst ein Volle-Höhe-Container, ihre Bounding-Box ist also nicht kleiner als das Panel. Wer das angeht: nicht den Container messen, sondern dessen letztes Kind mit Text. Inhaltlich ist das GIF korrekt (das Kapitel wandert, die Notiz zieht mit), es steht als verlinkte 380-px-Vorschau und liegt mit 1,3 MB unter dem 2-MB-Budget — deshalb ist es aufgenommen und nicht blockierend. Dieser Abschnitt trägt nach jedem Lauf das Ergebnis von `npm run shots:check` — bis dahin ist er ausdrücklich offen. Das Repo war eines von vier Plugin-Repos (von 22) ohne `docs/images/`.
 
@@ -16,7 +16,7 @@ Verbindlich ist der workspace-weite Bild-Standard in `_docs/readme/readme-spec.j
 
 | Klasse | Einbettung | Grenze |
 |---|---|---|
-| `hero` | `width="820"`, zentriert, direkt nach den Badges | Querformat (H ≤ B) |
+| `hero-video` | `width="800"`, zentriert, direkt nach den Badges | animiertes WebP, Querformat |
 | `feature` | `width="820"` | H/B ≤ 1.6 |
 | `detail` | Vorschaubild `width="380"`, verlinkt auf die Vollauflösung | keine Höhengrenze |
 
@@ -29,7 +29,7 @@ Verbindlich ist der workspace-weite Bild-Standard in `_docs/readme/readme-spec.j
 
 | Datei | Klasse | referenziert von | muss zeigen |
 |---|---|---|---|
-| `hero.png` | hero | beide READMEs, nach den Badges | Eine **Buch-Notiz im Lesemodus**, links daneben das geöffnete Panel mit der Kapitelliste. Das Bild muss den Kernsatz des Plugins ohne Bildunterschrift transportieren: *die Notiz **ist** das Buch* — die eingebetteten Kapitel stehen als fortlaufender Text da, nicht als Linkliste. Querformat. |
+| `hero-clip.webp` | hero-video | beide READMEs, nach den Badges | Der README-Clip aus clipwerk (`plugins/epub-exporter`, gebaut mit `bin/plugin-stueck epub-exporter`), aus der Aufnahme `umsortieren-export/` (§ Store listing): ein Kapitel wandert mit `Alt+↓`, die Einbettungen in der Notiz ziehen mit, **Export as EPUB**, am Ende das Inhaltsverzeichnis aus der exportierten Datei. Kernsatz: *die Notiz **ist** das Buch*. Jede Handlung wird neben ihrer Stelle angesagt, bevor sie geschieht. 12 s, 1280 px breit, animiertes WebP. Nicht von `npm run shots` aufgenommen. |
 | `sidebar-book.png` | detail | beide READMEs, § Usage | Das Panel im **Buch-Kontext**: Kontextzeile `BOOK NOTE`, der Buchtitel, Abschnitt `Chapters` mit allen fünf Kapiteln samt **Greifpunkten** und Status-Häkchen, und die drei Schaltflächen `Export as EPUB`, `Edit metadata`, `Consolidate to folder`. ⚠️ **Nicht** der Text `Drag to reorder · Alt+↑/↓` — der ist ein `title`-Attribut auf der Kapitelzeile (`sidebar-render.ts:124`), also ein Tooltip, und in einem Screenshot grundsätzlich unsichtbar. Der erste Entwurf dieses Vertrags forderte ihn, weil er in `strings.ts` steht; sichtbar ist stattdessen der Greifpunkt. |
 | `reorder.gif` | detail | beide READMEs, § Usage | Ein Kapitel wandert per `Alt+↓` an eine andere Position, **und die Embed-Zeile in der Notiz wandert sichtbar mit**. Ohne diese zweite Hälfte zeigt das GIF nur eine Liste, die sich sortiert — der Punkt ist, dass die Notiz die Quelle bleibt. ≤ 2 MB. Daneben liegt `reorder.mp4` (D13, readme-spec): `ffmpeg -i reorder.gif -vf "crop=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -pix_fmt yuv420p -crf 20 -movflags +faststart reorder.mp4` (H.264, gerade Kantenlängen); bei neuer Aufnahme neu erzeugen. |
 | `consolidate-modal.png` | feature | beide READMEs, § Usage | Das Bestätigungs-Modal `Consolidate to folder` mit der Zusammenfassungszeile (`Folder “…” · N chapter(s)`) und **beiden** Auswahlgruppen: Kapiteldateien `Copy (keep originals)` / `Move (originals relocate)` und Bilder `Full — cover + all chapter images` / `Cover only` / `None`. |
@@ -128,7 +128,7 @@ Die Zeilen `Help`, `Output destination`, `Custom folder`, `Theme`, `Themes folde
 npm run build && npm run shots -- --setup   # Vault aus dem Fixture bauen
 #   ... Aufnahme-Vault öffnen (siehe unten), einmalig als vertrauenswürdig markieren
 npm run shots                                # alles aufnehmen
-npm run shots -- --only hero.png             # ein Bild nachziehen
+npm run shots -- --only settings.png         # ein Bild nachziehen
 npm run shots -- --list                      # diesen Vertrag anzeigen
 npm run shots:check                          # gegen den Bild-Standard prüfen
 ```
@@ -159,8 +159,8 @@ Aus der REGISTRY-Zeile „README eines Plugins reproduzierbar bebildern" — all
 - **Das Layout ist persistent.** Abräumen wirkt nur auf Container-Ebene (`rootSplit.children`); `detachLeavesOfType` und `workspace:close-others` melden Erfolg und tun nichts. `--setup` löscht `workspace.json`.
 - **Plugin-Einstellungen überleben in `data.json`** — ein früherer Lauf wirkt sonst nach. Für dieses Plugin besonders relevant: `outputTarget` und die beiden `consolidate*`-Werte bestimmen, was `consolidate-modal.png` überhaupt zeigt.
 - **Fenstergröße:** `Emulation.setDeviceMetricsOverride` staucht die Seite ins echte Fenster, statt es zu vergrößern. Für Electron ist `electron.remote.getCurrentWindow().setSize()` der richtige Hebel.
-- **App-Einstellungen greifen zur Laufzeit nicht über `.obsidian/app.json`**, sondern über `app.vault.setConfig`. Betrifft hier vor allem `showInlineTitle: false` — sonst doppelt der Inline-Titel die H1 der Buch-Notiz in `hero.png`.
-- **Live Preview bleibt nach einem Split-Bild abgeschaltet.** Jeder Shot stellt seine Voraussetzungen selbst her — für `hero.png` heißt das: Lesemodus ausdrücklich setzen.
+- **App-Einstellungen greifen zur Laufzeit nicht über `.obsidian/app.json`**, sondern über `app.vault.setConfig`. Betrifft hier vor allem `showInlineTitle: false` — sonst doppelt der Inline-Titel die H1 der Buch-Notiz.
+- **Live Preview bleibt nach einem Split-Bild abgeschaltet.** Jeder Shot stellt seine Voraussetzungen selbst her — wer die Notiz im Lesemodus zeigt, setzt ihn ausdrücklich.
 
 **Die Regel, die alles andere billiger macht:** nach jedem Lauf ein Bild des **ganzen Fensters** ansehen, nicht nur die Messwerte lesen. Und vor dem Committen die Maße prüfen — ein misslungener Lauf hinterlässt schlechtere Bilder an derselben Stelle, ohne dass etwas fehlschlägt.
 
