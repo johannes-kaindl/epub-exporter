@@ -72,13 +72,13 @@ npm run listing -- --list
 
 Die Beispieldateien liegen in `fixture/listing/`: Buch-Notiz `Salt Marsh` mit vier Kapiteln ohne Nummern im Namen (der Dateiname ist der Titel im Inhaltsverzeichnis), eine einzelne Notiz, eine Notiz mit Mermaid-Block und der Ordner `Field Notes`. Der Treiber legt sie zu Beginn im Vault an, entfernt sie am Ende samt aller `.epub` und wird rot, wenn der Vault danach anders aussieht als vorher.
 
-Zustand: Standard-Theme dunkel, keine Statusleiste, kein Ribbon, Quelltextansicht; Desktop 150 % Zoom, Telefon 440 × 956 in der Emulation. Die Hinweise stehen unten rechts statt oben rechts, weil sie oben die Kapitelliste verdecken. Jede Buchseite stammt aus der `.epub`, die derselbe Lauf unmittelbar davor exportiert hat, gerendert mit ihrem eigenen `book.css` in einem abgetrennten Dokument; davor steht nur die Grundschriftgröße, die in einem Lesegerät der Leser wählt. Bilder und Texte in clipwerk nennen das „from the exported file“.
+Zustand: Standard-Theme dunkel, keine Statusleiste, kein Ribbon, Quelltextansicht; Desktop 150 % Zoom, Telefon 440 × 956 in der Emulation. Obsidians Hinweise bleiben an ihrem Platz oben rechts; wo sie das Motiv verdecken, wird aufgenommen, nachdem sie von selbst gegangen sind (`ergebnis`). Im Clip verdecken sie die Liste nach dem Export kurz, wie beim Nutzer. Jede Buchseite stammt aus der `.epub`, die derselbe Lauf unmittelbar davor exportiert hat, gerendert mit ihrem eigenen `book.css` in einem abgetrennten Dokument; davor steht nur die Grundschriftgröße, die in einem Lesegerät der Leser wählt. Bilder und Texte in clipwerk nennen das „from the exported file“.
 
 Ein Motiv, dessen Text, Datei oder Reihenfolge nicht stimmt, ist rot und schreibt kein Bild.
 
 | Motiv | muss zeigen | geprüft wird |
 |---|---|---|
-| `ergebnis`, `-mobil` | Kapitelliste, Export-Knopf und Hinweis „EPUB saved to Salt Marsh.epub.“ | Datei in diesem Lauf geschrieben; `nav.xhtml` gleich der Liste |
+| `ergebnis`, `-mobil` | Kapitelliste und Export-Knopf nach einem Export, ohne Hinweis | Hinweis „EPUB saved to Salt Marsh.epub.“ kam, Datei in diesem Lauf geschrieben, `nav.xhtml` gleich der Liste |
 | `vorher`, `-mobil` | die vier Embed-Zeilen der Buch-Notiz | Reihenfolge der Zeilen |
 | `nachher`, `-mobil` | das Inhaltsverzeichnis aus der exportierten Datei | `nav.xhtml` gleich der Liste; Seite geparst und ganz sichtbar |
 | `bedienung` | Liste und Notiz nach einem echten `Alt+↓` | Liste und Notiz in der neuen Reihenfolge |

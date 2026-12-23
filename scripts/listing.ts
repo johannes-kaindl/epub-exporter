@@ -118,7 +118,7 @@ async function zuruecksetzen(cdp: Cdp, eigenesCss: string): Promise<void> {
 // Fenster
 // ---------------------------------------------------------------------------
 
-/** Dunkel wie im Dach, aber die Hinweise bleiben: sie sind hier der Beleg fuer den Export. */
+/** Dunkel wie im Dach, aber die Hinweise bleiben an ihrem Platz: im Clip gehoeren sie zum Export. */
 async function bereit(cdp: Cdp, zoom: number): Promise<void> {
   await cdp.evaluate(`
     for (const [k, v] of ${q(APP_EINSTELLUNGEN.map((k) => [k, false]))}) app.vault.setConfig(k, v);
@@ -127,17 +127,6 @@ async function bereit(cdp: Cdp, zoom: number): Promise<void> {
   await closeExtraLeaves(cdp).catch(() => undefined);
   await dunkelBereit(cdp, { zoom });
   await cdp.evaluate(`document.getElementById("listing-ohne-rand").textContent = ".status-bar, .tooltip { display: none !important }"; return true;`);
-}
-
-/** Hinweise unten rechts in den Ausschnitt legen; oben rechts verdeckten sie die Kapitelliste, um die es geht. */
-async function hinweiseNachUnten(cdp: Cdp, unterkante: number | null): Promise<void> {
-  await cdp.evaluate(`
-    let s = document.getElementById("listing-hinweise");
-    if (!s) { s = document.createElement("style"); s.id = "listing-hinweise"; document.head.appendChild(s); }
-    const abstand = ${unterkante === null ? "24" : `Math.max(0, window.innerHeight - ${unterkante}) + 8`};
-    s.textContent = ".notice-container { top: auto !important; bottom: " + abstand + "px !important; right: 8px !important; max-width: 260px !important; }";
-    return true;
-  `);
 }
 
 /** Die Buch- oder Notizansicht vorn; `bereichSetzen` misst das aktive Blatt. */
@@ -173,7 +162,6 @@ async function mitSeitenleiste(cdp: Cdp, datei: string, breite: number, hoehe: n
   await bereichSetzen(cdp, Math.round(breite - (vorher.width - vorher.haupt)), hoehe);
   const box = await messen();
   if (Math.abs(box.width - breite) > 3 || Math.abs(box.height - hoehe) > 3) throw new Error(`Ausschnitt ${Math.round(box.width)} × ${Math.round(box.height)} statt ${breite} × ${hoehe}`);
-  await hinweiseNachUnten(cdp, box.y + box.height);
   return { x: box.x, y: box.y, width: box.width, height: box.height };
 }
 
@@ -183,7 +171,6 @@ async function schublade(cdp: Cdp, datei: string): Promise<Rect> {
   if (!(await openExisting(cdp, datei, "source"))) throw new Error(`${datei} liess sich nicht oeffnen`);
   await cdp.evaluate(`await ${PLUGIN}.openHub(); app.workspace.rightSplit.expand(); await new Promise((r) => setTimeout(r, 900)); return true;`);
   await requireUntil(cdp, `(() => { const r = document.querySelector(".epub-exporter-sidebar .epub-sb-header")?.getBoundingClientRect(); return !!r && r.width > 1 && r.left >= 0 && r.right <= window.innerWidth + 1; })()`, "Schublade mit der Seitenleiste ist nicht offen");
-  await hinweiseNachUnten(cdp, null);
   return TELEFON;
 }
 
@@ -350,7 +337,9 @@ const VORLAGEN: Vorlage[] = [
     async lauf(cdp, mobil) {
       const box = await panel(cdp, mobil, BUCH);
       await buchExportieren(cdp, VORHER);
-      await imAusschnitt(cdp, box, [".epub-sb-chapters", KNOPF, ".notice"]);
+      // Der Hinweis steht oben rechts ueber der Kapitelliste: aufgenommen wird, sobald er von selbst gegangen ist.
+      await requireUntil(cdp, `document.querySelectorAll(".notice").length === 0`, "der Hinweis ging nicht von selbst", 30_000);
+      await imAusschnitt(cdp, box, [".epub-sb-chapters", KNOPF]);
       return box;
     },
   },
@@ -550,7 +539,7 @@ async function main(): Promise<void> {
         await sleep(500);
       }
       await cdp.evaluate(`
-        for (const id of ["listing-ohne-rand", "listing-hinweise"]) document.getElementById(id)?.remove();
+        for (const id of ["listing-ohne-rand"]) document.getElementById(id)?.remove();
         for (const [k, v] of ${q(appVorher)}) app.vault.setConfig(k, v);
         window.require("electron").webFrame.setZoomFactor(1);
         return true;
