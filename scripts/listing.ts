@@ -23,7 +23,7 @@ import type { Schritt } from "../../../tools/obsidian-cdp/sequenz.js";
 import { aufnehmen, ergebnisSchreiben } from "../../../tools/obsidian-cdp/sequenz-aufnahme.js";
 import type { Rect } from "../../../tools/obsidian-cdp/shot.js";
 import { requireEigenerBuild, stagingVaultDir } from "../../../tools/obsidian-cdp/vault.js";
-import { CLIP_FENSTER, einbettungen, navTitel, pruefeReihenfolge, schriftImClip, seiteAusEpub, zipLesen } from "./listing-kern.js";
+import { CLIP_FENSTER, eintragText, einbettungen, navTitel, pruefeReihenfolge, schriftImClip, seiteAusEpub, zipLesen } from "./listing-kern.js";
 
 const REPO_NAME = "epub-exporter";
 const PLUGIN_ID = "epub-exporter";
@@ -39,6 +39,9 @@ const VORHER = ["Tide Line", "Grey Weather", "The Heron", "Low Water"];
 /** Nach einem `Alt+↓` auf dem zweiten Kapitel. */
 const NACHHER = ["Tide Line", "The Heron", "Grey Weather", "Low Water"];
 const EIGENES_CSS = "body { background: #fbf3df; color: #35291f; }\nh2 { color: #8a3b12; border-bottom: 2px solid #8a3b12; }";
+
+const TITEL = "Salt Marsh";
+const AUTOR = "Robin Fen";
 
 const ZOOM = 1.5;
 const SEITENLEISTE = 290;
@@ -413,6 +416,40 @@ const VORLAGEN: Vorlage[] = [
       const box = await exportUndSeite(cdp, mobil, { notiz: BUCH, datei: EPUB, seite: "chapter-01.xhtml", erwartet: ["Tide Line"] });
       const farbe = await cdp.evaluate<string>(`const f = document.querySelector("#listing-seite iframe"); return f.contentWindow.getComputedStyle(f.contentDocument.body).backgroundColor;`);
       if (farbe !== "rgb(251, 243, 223)") throw new Error(`das eigene CSS wirkt nicht auf der Seite (Grund ${farbe})`);
+      return box;
+    },
+  },
+  {
+    // Das eingebaute Buch-CSS, als Gegenstueck zu `eigener-look`: dieselbe Seite ohne eigenes CSS.
+    name: "buch-look", desktop: SEITENSCHRIFT, mobil: SEITENSCHRIFT, nur: "desktop",
+    async lauf(cdp, mobil) {
+      await cdp.evaluate(`const p = ${PLUGIN}; p.settings.customCss = ""; p.settings.theme = "book"; await p.saveSettings(); return true;`);
+      const box = await exportUndSeite(cdp, mobil, { notiz: BUCH, datei: EPUB, seite: "chapter-01.xhtml", erwartet: ["Tide Line"] });
+      const farbe = await cdp.evaluate<string>(`const f = document.querySelector("#listing-seite iframe"); return f.contentWindow.getComputedStyle(f.contentDocument.body).backgroundColor;`);
+      if (farbe === "rgb(251, 243, 223)") throw new Error("auf der Seite liegt noch das eigene CSS");
+      return box;
+    },
+  },
+  {
+    // "Edit metadata" legt die Felder in der Buch-Notiz an; Titel und Autor werden wie von Hand eingetragen (erfunden) und in der .epub belegt.
+    name: "metadaten", desktop: ".cm-content .cm-line", mobil: ".cm-content .cm-line",
+    async lauf(cdp, mobil) {
+      await panel(cdp, mobil, BUCH);
+      await cdp.evaluate(`document.querySelector(".epub-sb-action-meta").click(); return true;`);
+      const felder = `app.metadataCache.getFileCache(app.vault.getAbstractFileByPath(${q(BUCH)}))?.frontmatter`;
+      await requireUntil(cdp, `!!${felder} && "title" in ${felder} && "author" in ${felder}`, "Edit metadata hat die Felder nicht angelegt");
+      await cdp.evaluate(`
+        await app.vault.process(app.vault.getAbstractFileByPath(${q(BUCH)}), (t) => t.replace(/^title:.*$/m, "title: ${TITEL}").replace(/^author:.*$/m, "author: ${AUTOR}"));
+        await new Promise((r) => setTimeout(r, 600));
+        return true;
+      `);
+      const opf = eintragText((await exportieren(cdp, EPUB)).zip, "OEBPS/content.opf");
+      if (!opf.includes(`<dc:title>${TITEL}</dc:title>`) || !opf.includes(`>${AUTOR}</dc:creator>`)) throw new Error("Titel oder Autor fehlen in der .epub");
+      await cdp.evaluate(`document.querySelectorAll(".notice").forEach((n) => n.remove()); app.workspace.rightSplit.collapse(); return true;`);
+      const box = mobil ? TELEFON : await blatt(cdp, BUCH, 360, 340);
+      if (mobil && !(await openExisting(cdp, BUCH, "source"))) throw new Error("Buch-Notiz liess sich nicht oeffnen");
+      const text = await cdp.evaluate<string>(`return document.querySelector(".workspace-split.mod-root .cm-content")?.innerText ?? "";`);
+      if (!text.includes(`title: ${TITEL}`) || !text.includes(`author: ${AUTOR}`)) throw new Error("Titel und Autor stehen nicht im Bild");
       return box;
     },
   },

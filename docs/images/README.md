@@ -87,6 +87,8 @@ Ein Motiv, dessen Text, Datei oder Reihenfolge nicht stimmt, ist rot und schreib
 | `ordner`, `-mobil` | Ordnerbaum als Buch | alle fünf Einträge des Ordners |
 | `mermaid`, `-mobil` | Seite aus der Datei mit dem Diagramm als Bild | genau ein geladenes Bild |
 | `eigener-look` | Seite aus der Datei mit eigenem CSS | der Seitengrund trägt die Farbe aus dem CSS |
+| `buch-look` | dieselbe Seite wie `eigener-look` mit dem eingebauten Buch-CSS | der Seitengrund trägt nicht die Farbe des eigenen CSS |
+| `metadaten`, `-mobil` | die Buch-Notiz mit den Feldern, die „Edit metadata“ angelegt hat, mit erfundenem Titel und Autor | Felder durch den Knopf angelegt; `content.opf` der Datei trägt Titel und Autor |
 | `umsortieren-export` (Sequenz) | `Alt+↓`, Export, Hinweis, Inhaltsverzeichnis mit Zeile „Inside Salt Marsh.epub · from the exported file“ | `nav.xhtml` gleich der umsortierten Liste; gleiche Bildgröße; Schrift der Liste im Clip ≥ 26 px |
 
 `sequenz.json` trägt in `herkunft` die gemessene Zeit vom Klick bis zum Hinweis (`wartezeit_ms`), die Stellen für die Ansagen (`stellen`, Bildpixel) und den Klick (`klicks`, Anteile).
