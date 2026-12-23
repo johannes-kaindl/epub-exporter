@@ -42,6 +42,10 @@ const EIGENES_CSS = "body { background: #fbf3df; color: #35291f; }\nh2 { color: 
 
 const ZOOM = 1.5;
 const SEITENLEISTE = 290;
+/** Schmale Leiste: so passt der ganze Knopf der Einzelnotiz in eine Kachel. */
+const SEITENLEISTE_SCHMAL = 165;
+/** Der Ausschnitt der Sequenz beginnt um so viel hoeher, damit Obsidians Hinweis ganz im Bild steht. */
+const HINWEIS_HOEHER = 24;
 /** Iphone Pro Max, wie bei den Schwester-Plugins. */
 const TELEFON: Rect = { x: 0, y: 0, width: 440, height: 956 };
 const SEQUENZ = { name: "umsortieren-export", breite: 800, hoehe: 330, dichte: 2 };
@@ -142,12 +146,12 @@ async function blatt(cdp: Cdp, datei: string, breite: number, hoehe: number): Pr
 }
 
 /** Notiz und Seitenleiste des Plugins nebeneinander; der Ausschnitt ist `breite` x `hoehe` CSS-Pixel. */
-async function mitSeitenleiste(cdp: Cdp, datei: string, breite: number, hoehe: number): Promise<Rect> {
+async function mitSeitenleiste(cdp: Cdp, datei: string, breite: number, hoehe: number, leiste = SEITENLEISTE): Promise<Rect> {
   if (!(await openExisting(cdp, datei, "source"))) throw new Error(`${datei} liess sich nicht oeffnen`);
   await cdp.evaluate(`
     await ${PLUGIN}.openHub();
     app.workspace.rightSplit.expand();
-    app.workspace.rightSplit.setSize(${SEITENLEISTE});
+    app.workspace.rightSplit.setSize(${leiste});
     await new Promise((r) => setTimeout(r, 600));
     return true;
   `);
@@ -316,8 +320,8 @@ async function seitenflaeche(cdp: Cdp, mobil: boolean, breite: number, hoehe: nu
 }
 
 /** Panel zur Notiz, am Desktop daneben, am Telefon als Schublade. */
-const panel = (cdp: Cdp, mobil: boolean, datei: string, hoehe = 520): Promise<Rect> =>
-  mobil ? schublade(cdp, datei) : mitSeitenleiste(cdp, datei, 540, hoehe);
+const panel = (cdp: Cdp, mobil: boolean, datei: string, hoehe = 520, leiste = SEITENLEISTE): Promise<Rect> =>
+  mobil ? schublade(cdp, datei) : mitSeitenleiste(cdp, datei, 540, hoehe, leiste);
 
 /** Exportieren braucht das Panel; fuer eine Buchseite wird es danach wieder geschlossen. */
 async function exportUndSeite(cdp: Cdp, mobil: boolean, o: { notiz: string; datei: string; seite: string; erwartet: string[] }): Promise<Rect> {
@@ -377,7 +381,7 @@ const VORLAGEN: Vorlage[] = [
   {
     name: "einzelnotiz", desktop: KNOPF, mobil: KNOPF,
     async lauf(cdp, mobil) {
-      const box = await panel(cdp, mobil, EINZELNOTIZ, 420);
+      const box = await panel(cdp, mobil, EINZELNOTIZ, 420, SEITENLEISTE_SCHMAL);
       await requireUntil(cdp, `document.querySelector(${q(KNOPF)})?.textContent === "Export note as EPUB"`, "Panel zeigt nicht den Notiz-Kontext");
       await imAusschnitt(cdp, box, [KNOPF]);
       return box;
@@ -435,7 +439,8 @@ const motiv = (v: Vorlage, mobil: boolean, eigenesCss: () => string): Motiv<Cdp>
 /** Ursache (Alt+↓, Export), Wartezeit, Wirkung (Inhaltsverzeichnis aus der Datei). Schreibt erst, wenn jede Stufe belegt ist. */
 async function sequenz(cdp: Cdp, herkunft: Herkunft, eigenesCss: string): Promise<string> {
   await zuruecksetzen(cdp, eigenesCss);
-  const box = await mitSeitenleiste(cdp, BUCH, SEQUENZ.breite, SEQUENZ.hoehe);
+  const flaeche = await mitSeitenleiste(cdp, BUCH, SEQUENZ.breite, SEQUENZ.hoehe);
+  const box: Rect = { ...flaeche, y: flaeche.y - HINWEIS_HOEHER };
   await zweitesKapitelFokussieren(cdp);
   await imAusschnitt(cdp, box, [".epub-sb-chapters", KNOPF]);
   /** `[x, y, Breite, Hoehe]` in Bildpixeln der Sequenz, fuer `schritte` in clipwerk. */
@@ -446,8 +451,15 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft, eigenesCss: string): Promis
   };
   const zeile = await stelle(`document.querySelectorAll(".epub-sb-chapter")[1]`);
   const knopf = await stelle(`document.querySelector(${q(KNOPF)})`);
+  // Die Einbettungszeilen der Buch-Notiz: dort landet die neue Reihenfolge.
+  const notiz = await stelle(`(() => {
+    const r = [...document.querySelectorAll(".workspace-split.mod-root .cm-line")].filter((l) => l.textContent.startsWith("![[")).map((l) => { const b = document.createRange(); b.selectNodeContents(l); return b.getBoundingClientRect(); });
+    const x = Math.min(...r.map((a) => a.left)), y = Math.min(...r.map((a) => a.top));
+    const kasten = { x, y, width: Math.max(...r.map((a) => a.right)) - x, height: Math.max(...r.map((a) => a.bottom)) - y };
+    return { getBoundingClientRect: () => kasten };
+  })()`);
   const klicks = [{ key: "Export", x: Number((((knopf[0] as number) + (knopf[2] as number) / 2) / (SEQUENZ.breite * ZOOM * SEQUENZ.dichte)).toFixed(4)), y: Number((((knopf[1] as number) + (knopf[3] as number) / 2) / (SEQUENZ.hoehe * ZOOM * SEQUENZ.dichte)).toFixed(4)) }];
-  const herk: Record<string, unknown> = { ...herkunft, license: "AGPL-3.0-or-later", theme: "Standard dunkel (Obsidian)", zoom: ZOOM, inhalt: "Fixture docs/images/fixture/listing", stellen: { zeile, knopf }, klicks };
+  const herk: Record<string, unknown> = { ...herkunft, license: "AGPL-3.0-or-later", theme: "Standard dunkel (Obsidian)", zoom: ZOOM, inhalt: "Fixture docs/images/fixture/listing", stellen: { zeile, knopf, notiz }, klicks };
 
   let seit = 0;
   let ergebnisEpub: Export | null = null;
@@ -457,6 +469,9 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft, eigenesCss: string): Promis
     { key: "saved", kind: "key", target: "hinweis", halt: 0.6, aktion: async () => {
       ergebnisEpub = await exportAbwarten(cdp, EPUB, seit);
       pruefeReihenfolge(NACHHER, { "Liste im Panel": await kapitelliste(cdp), "nav.xhtml": navTitel(ergebnisEpub.zip) });
+      await sleep(400);
+      await imAusschnitt(cdp, box, [".notice"]);
+      (herk.stellen as Record<string, number[]>).hinweis = await stelle(`document.querySelector(".notice")`);
     } },
     { key: "Inside", kind: "key", target: "buch", halt: 0.6, aktion: async () => {
       const e = ergebnisEpub as Export;
