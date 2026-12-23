@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [0.15.3] — 2026-12-23
+
 ### Changed
 
 - Requires Obsidian 1.16.2 or later.
