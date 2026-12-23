@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [0.15.4] — 2026-12-23
+
 ### Fixed
 
 - README: web images are not embedded in the export, but Obsidian may still load them while drawing the note. The earlier text said they are not loaded.
