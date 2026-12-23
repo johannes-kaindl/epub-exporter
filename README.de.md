@@ -15,7 +15,7 @@ Exportiert Notizen als EPUB3 — eine einzelne Notiz oder ein ganzes Buch aus ei
 - **Ein Buch ist eine Notiz.** Frontmatter trägt die Metadaten, die eingebetteten Kapitel bilden den Spine — keine separate Projektdatei, die aus dem Tritt gerät.
 - Einzelne Notiz, Buch-Notiz oder ganzer **Ordner** als EPUB3 exportieren.
 - **Ordner als Buch.** Rechtsklick auf einen Ordner, *EPUB erstellen*, und seine Unterordner werden Kapitel mit verschachteltem Inhaltsverzeichnis; eine Zahl vor dem Namen legt die Reihenfolge fest, eine `0` blendet aus, und eine Arbeitskopie erlaubt Umbenennen und Umsortieren, ohne das Original anzufassen.
-- **Seitenleiste** mit Kapitelliste; Umsortieren per Ziehen oder `Alt+↑/↓` schreibt die neue Reihenfolge direkt in den Embed-Spine der Buch-Notiz zurück.
+- **Seitenleiste** mit Kapitelliste; Umsortieren per Ziehen oder `Alt+↑/↓` (nur am Desktop) schreibt die neue Reihenfolge direkt in den Embed-Spine der Buch-Notiz zurück.
 - **Ordner als Buch importieren** und Buch-Notizen **in einen Ordner konsolidieren** (nummerierte Kapiteldateien + `_assets/`).
 - Metadaten-Felder auf Deutsch oder Englisch (`autor`/`author`, `titelbild`/`cover`, …).
 - **Themes für das Buch.** Das eingebaute Buch-Aussehen, ein Obsidian-Theme oder eine eigene CSS-Datei; Farben und Schriften gehen als feste Werte ins Buch, hell und dunkel.
@@ -66,7 +66,7 @@ Eine Notiz (auch eine Buch-Notiz) wählt das Aussehen ihres Buchs mit der Eigens
 ### Wege in den Export
 
 - **Seitenleiste** — öffnet die Buchübersicht mit Kapitelliste, Export- und Konsolidieren-Schaltfläche.
-- **Kapitel umsortieren** — in der Seitenleiste per Ziehen oder `Alt+↑/↓`; die neue Reihenfolge wandert sofort in den Embed-Spine der Buch-Notiz, sodass das Buch in der Leseansicht direkt neu sortiert erscheint.
+- **Kapitel umsortieren** — am Desktop in der Seitenleiste per Ziehen oder `Alt+↑/↓`; die neue Reihenfolge wandert sofort in den Embed-Spine der Buch-Notiz, sodass das Buch in der Leseansicht direkt neu sortiert erscheint.
 - **Befehl** „Als EPUB exportieren" — exportiert die aktive Notiz.
 - **Kontextmenü eines Ordners** — ein Eintrag, **EPUB erstellen**, öffnet die Seitenleiste im Ordnermodus (siehe [Ordner als Buch](#ordner-als-buch)).
 - **Buch-Notiz → „In Ordner konsolidieren"** (Befehl, Seitenleiste oder Kontextmenü) — überführt das Buch in einen eigenständigen Ordner: Buch-Notiz + nummerierte Kapiteldateien + `_assets/`. Ein Dialog wählt, ob die Kapitel kopiert oder verschoben werden und wie viele Bilder mitkommen.

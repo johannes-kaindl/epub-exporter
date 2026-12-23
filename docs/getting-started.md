@@ -38,7 +38,7 @@ To set the order by name, turn on *Use numbers at the start of a name for order*
 
 ## Where next
 
-- Reorder chapters by dragging in the panel or with `Alt+↑/↓`; the embed lines in the note move with them.
+- On desktop, reorder chapters by dragging in the panel or with `Alt+↑/↓`; the embed lines in the note move with them.
 - Add a cover with the `cover` field, and metadata such as `series` or `publisher` — the README lists all recognised fields, each also under its German name.
 - Change where the file lands under *Settings* → *EPUB Exporter* → **Output destination**.
 - Something went differently? See [Troubleshooting](troubleshooting.md).

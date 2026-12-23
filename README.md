@@ -13,7 +13,7 @@ Export notes as EPUB3 — a single note, or a whole book assembled from embedded
 - **A book is a note.** Frontmatter carries the metadata, the embedded chapters form the spine — no separate project file that drifts out of sync.
 - Export a single note, a book note, or an entire **folder** as EPUB3.
 - **Folder as book.** Right-click a folder, choose *Create EPUB*, and its subfolders become chapters with a nested table of contents; a number in front of a name sets the order, a `0` hides, and a working copy lets you rename and reorder without touching the original.
-- **Sidebar** with the chapter list; reordering by drag or `Alt+↑/↓` writes the new order straight back into the book note's embed spine.
+- **Sidebar** with the chapter list; reordering by drag or `Alt+↑/↓` (desktop only) writes the new order straight back into the book note's embed spine.
 - **Import a folder as a book** and **consolidate a book note into a folder** (numbered chapter files + `_assets/`).
 - Metadata fields in German or English (`autor`/`author`, `titelbild`/`cover`, …).
 - **Themes for the book.** The built-in book look, an Obsidian theme or your own CSS file; colors and fonts go into the book as plain values, light and dark.
@@ -64,7 +64,7 @@ A note (or book note) chooses the look of its book with the property `book-theme
 ### Ways into an export
 
 - **Sidebar** — opens the book overview with the chapter list plus export and consolidate buttons.
-- **Reorder chapters** — in the sidebar by dragging or with `Alt+↑/↓`; the new order goes straight into the book note's embed spine, so the book reorders itself in reading view immediately.
+- **Reorder chapters** — on desktop, in the sidebar by dragging or with `Alt+↑/↓`; the new order goes straight into the book note's embed spine, so the book reorders itself in reading view immediately.
 - **Command** "Export as EPUB" — exports the active note.
 - **A folder's context menu** — one entry, **Create EPUB**, opens the sidebar in folder mode (see [Folder as book](#folder-as-book)).
 - **Book note → "Consolidate book to folder"** (command, sidebar or context menu) — moves the book into a folder of its own: book note + numbered chapter files + `_assets/`. A dialog picks whether chapters are copied or moved, and how many images come along.
