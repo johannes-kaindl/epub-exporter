@@ -42,8 +42,6 @@ const EIGENES_CSS = "body { background: #fbf3df; color: #35291f; }\nh2 { color: 
 
 const ZOOM = 1.5;
 const SEITENLEISTE = 290;
-/** Schmale Leiste: so passt der ganze Knopf der Einzelnotiz in eine Kachel. */
-const SEITENLEISTE_SCHMAL = 165;
 /** Der Ausschnitt der Sequenz beginnt um so viel hoeher, damit Obsidians Hinweis ganz im Bild steht. */
 const HINWEIS_HOEHER = 24;
 /** Iphone Pro Max, wie bei den Schwester-Plugins. */
@@ -146,12 +144,12 @@ async function blatt(cdp: Cdp, datei: string, breite: number, hoehe: number): Pr
 }
 
 /** Notiz und Seitenleiste des Plugins nebeneinander; der Ausschnitt ist `breite` x `hoehe` CSS-Pixel. */
-async function mitSeitenleiste(cdp: Cdp, datei: string, breite: number, hoehe: number, leiste = SEITENLEISTE): Promise<Rect> {
+async function mitSeitenleiste(cdp: Cdp, datei: string, breite: number, hoehe: number): Promise<Rect> {
   if (!(await openExisting(cdp, datei, "source"))) throw new Error(`${datei} liess sich nicht oeffnen`);
   await cdp.evaluate(`
     await ${PLUGIN}.openHub();
     app.workspace.rightSplit.expand();
-    app.workspace.rightSplit.setSize(${leiste});
+    app.workspace.rightSplit.setSize(${SEITENLEISTE});
     await new Promise((r) => setTimeout(r, 600));
     return true;
   `);
@@ -320,8 +318,8 @@ async function seitenflaeche(cdp: Cdp, mobil: boolean, breite: number, hoehe: nu
 }
 
 /** Panel zur Notiz, am Desktop daneben, am Telefon als Schublade. */
-const panel = (cdp: Cdp, mobil: boolean, datei: string, hoehe = 520, leiste = SEITENLEISTE): Promise<Rect> =>
-  mobil ? schublade(cdp, datei) : mitSeitenleiste(cdp, datei, 540, hoehe, leiste);
+const panel = (cdp: Cdp, mobil: boolean, datei: string, hoehe = 520): Promise<Rect> =>
+  mobil ? schublade(cdp, datei) : mitSeitenleiste(cdp, datei, 540, hoehe);
 
 /** Exportieren braucht das Panel; fuer eine Buchseite wird es danach wieder geschlossen. */
 async function exportUndSeite(cdp: Cdp, mobil: boolean, o: { notiz: string; datei: string; seite: string; erwartet: string[] }): Promise<Rect> {
@@ -381,7 +379,7 @@ const VORLAGEN: Vorlage[] = [
   {
     name: "einzelnotiz", desktop: KNOPF, mobil: KNOPF,
     async lauf(cdp, mobil) {
-      const box = await panel(cdp, mobil, EINZELNOTIZ, 420, SEITENLEISTE_SCHMAL);
+      const box = await panel(cdp, mobil, EINZELNOTIZ, 420);
       await requireUntil(cdp, `document.querySelector(${q(KNOPF)})?.textContent === "Export note as EPUB"`, "Panel zeigt nicht den Notiz-Kontext");
       await imAusschnitt(cdp, box, [KNOPF]);
       return box;
