@@ -1105,15 +1105,10 @@ const PRUEFPUNKTE: Pruefpunkt[] = [
         await new Promise((r) => setTimeout(r, 300));
         return true;
       `);
-      // Das Label ist der Befehlsname ohne Plugin-Präfix (seit 0.9.5 „Open export sidebar“, UI-STANDARD §11): zur Laufzeit aus dem Befehlsregister
-      // gelesen, nicht aus dem Quelltext; vorher suchte der Punkt „EPUB“ oder „book“ im Label und wurde mit der Umbenennung rot.
+      // In der Leiste stehen die Knöpfe aller Plugins nebeneinander, deshalb nennt das Label mehr als der Befehl („Open sidebar“).
       const getroffen = await clickReal(
         cdp,
-        `(() => {
-          const name = (app.commands.commands["epub-exporter:open-sidebar"]?.name ?? "").replace(/^[^:]*:\\s*/, "");
-          if (!name) return null;
-          return Array.from(document.querySelectorAll(".side-dock-ribbon-action")).find((e) => e.getAttribute("aria-label") === name) ?? null;
-        })()`,
+        `Array.from(document.querySelectorAll(".side-dock-ribbon-action")).find((e) => e.getAttribute("aria-label") === "Open export sidebar") ?? null`,
       );
       if (!getroffen) {
         const vorhanden = await cdp.evaluate<string[]>(`
