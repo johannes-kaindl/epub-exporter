@@ -1,3 +1,9 @@
+---
+plugin: epub-exporter
+bereich: tutorial
+summary: "This walks you from the install to your first EPUB: a book note with three chapters, exported from the sidebar."
+---
+
 # Getting started
 
 This walks you from the install to your first EPUB: a book note with three chapters, exported from the sidebar. It takes about five minutes and needs nothing but Obsidian.

@@ -1,3 +1,9 @@
+---
+plugin: epub-exporter
+bereich: internal
+summary: "Modul-Layout und Kernmodell von epub-exporter."
+---
+
 # Aufbau von epub-exporter
 
 Modul-Layout und Kernmodell. Das Warum steht in `docs/internal/decisions.md`, die Regeln im Kern (`AGENTS.md`), die Fallstricke unter `.claude/rules/`.

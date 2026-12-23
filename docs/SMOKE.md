@@ -1,3 +1,9 @@
+---
+plugin: epub-exporter
+bereich: internal
+summary: "Prüfung gegen ein laufendes Obsidian."
+---
+
 # GUI-Smoke — epub-exporter
 
 Prüfung gegen ein **laufendes** Obsidian. Die vitest-Suite deckt die Rechenlogik ab — Spine-Parser, ZIP-Bau, `dom-to-xhtml` gegen einen Fake-DOM. Was sie nicht sieht, ist die Naht zum Host: dass **Obsidian selbst** das Markdown rendert, dass der Sidebar-Leaf seinen Lebenszyklus überlebt, dass ein Klick beim ersten Mal wirkt. Genau dort lagen die bisher teuersten Defekte dieses Plugins (CORE-TEST-02).
