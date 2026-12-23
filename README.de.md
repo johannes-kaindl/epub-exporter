@@ -65,7 +65,7 @@ Eine Notiz (auch eine Buch-Notiz) wählt das Aussehen ihres Buchs mit der Eigens
 
 ### Wege in den Export
 
-- **Seitenleiste** — öffnet die Buchübersicht mit Kapitelliste, Export- und Konsolidieren-Schaltfläche.
+- **Seitenleiste** (Befehl „Seitenleiste öffnen“ oder das Ribbon-Symbol) — öffnet die Buchübersicht mit Kapitelliste, Export- und Konsolidieren-Schaltfläche.
 - **Kapitel umsortieren** — am Desktop in der Seitenleiste per Ziehen oder `Alt+↑/↓`; die neue Reihenfolge wandert sofort in den Embed-Spine der Buch-Notiz, sodass das Buch in der Leseansicht direkt neu sortiert erscheint.
 - **Befehl** „Als EPUB exportieren" — exportiert die aktive Notiz.
 - **Kontextmenü eines Ordners** — ein Eintrag, **EPUB erstellen**, öffnet die Seitenleiste im Ordnermodus (siehe [Ordner als Buch](#ordner-als-buch)).
@@ -87,6 +87,9 @@ Rechtsklick auf einen Ordner im Datei-Explorer, dann **EPUB erstellen**. Die Sei
 - **Links zwischen Seiten** werden über den vollen Pfad der Seite aufgelöst: `[weiter](README.md)` führt zur `README.md` im selben Ordner, auch wenn viele Seiten so heißen. Ein Anker (`#abschnitt`) entfällt, der Link führt an den Anfang der Seite. Ein Link auf eine Seite außerhalb des Buchs (ausgeblendet, ausgeschlossen, in einem anderen Ordner) wird zu Text ohne Link.
 - **Inhaltsverzeichnis.** Verschachtelt in `nav.xhtml` und in `toc.ncx`, sodass ein Reader zu jedem Kapitel springen kann.
 - **Arbeitskopie.** Lege in den Einstellungen ein *Arbeitsverzeichnis* fest (ein Ordner im Vault). Der Schalter *Arbeitskopie* im Panel bietet dann *Arbeitskopie anlegen*: Der ganze Ordnerbaum, mit Bildern und Anhängen, wird nach `<Arbeitsverzeichnis>/<Vault-Pfad des Ordners>` kopiert. Vorschau und Export lesen die Kopie, und das EPUB landet neben der Kopie. Eine vorhandene Kopie wird nie überschrieben, weil du dort umbenannt hast, und nichts geht ins Original zurück. Die Kopie entsteht in einem Hilfsordner neben dem Ziel und wird am Ende umbenannt; ein Abbruch hinterlässt so nie eine halbe Kopie unter dem Zielnamen, und ein liegen gebliebener Hilfsordner geht beim nächsten Versuch in den Papierkorb.
+- **Reihenfolge im Frontmatter.** *Reihenfolge in die Notizen schreiben* gibt jeder Seite des angezeigten Ordners `epub_order` (ihren Platz im Buch) und `epub_exclude` (`true` für alles, was die Namensregel ausblendet; ein vorhandener Wert von `epub_exclude` bleibt). Sonst ändert sich an einer Notiz nichts. Geschrieben wird in die Arbeitskopie, solange sie an ist und existiert; in die Originale erst nach Rückfrage. Danach geht `epub_order` vor der Namensregel: Einträge mit Zahl stehen vorn, nach dieser Zahl, ein Kapitel nach der kleinsten darin.
+- **Buch-Base.** *Buch-Base anlegen* schreibt `EPUB order.base` in den Ordner (eine vorhandene Datei bleibt unberührt) und öffnet sie: die Notizen dieses Ordners als Tabelle, Karten, Liste und Kanban, mit `epub_order`, `epub_exclude` und `epub_chapter`.
+- **Kanban.** Die Ansicht *Kanban* zeigt eine Spalte je Ordner des Buchs. Eine Seite ziehen ordnet sie um oder legt sie in ein anderes Kapitel (`Alt` + Pfeiltasten tun dasselbe). Das schreibt `epub_order` in die Seiten und `epub_chapter` (der Ordner unterhalb des Buchordners, leer für die oberste Ebene) in die verschobene; keine Datei wird verschoben. Zum Ziehen braucht es eine Maus: am Telefon oder Tablet die Tabelle nehmen.
 - **Buch-Notiz aus Ordner anlegen.** Das Panel behält auch den früheren Import: Er schreibt eine Buch-Notiz mit einem Embed je Datei des Ordners (flach, in Dateinamen-Reihenfolge). Er war früher ein Eintrag im Kontextmenü des Ordners.
 
 ## Kommandozeile

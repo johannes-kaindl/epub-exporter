@@ -63,7 +63,7 @@ A note (or book note) chooses the look of its book with the property `book-theme
 
 ### Ways into an export
 
-- **Sidebar** — opens the book overview with the chapter list plus export and consolidate buttons.
+- **Sidebar** (command "Open sidebar" or the ribbon icon) — the book overview with the chapter list plus export and consolidate buttons.
 - **Reorder chapters** — on desktop, in the sidebar by dragging or with `Alt+↑/↓`; the new order goes straight into the book note's embed spine, so the book reorders itself in reading view immediately.
 - **Command** "Export as EPUB" — exports the active note.
 - **A folder's context menu** — one entry, **Create EPUB**, opens the sidebar in folder mode (see [Folder as book](#folder-as-book)).
@@ -89,6 +89,9 @@ Right-click a folder in the file explorer and choose **Create EPUB**. The sideba
 - **Links between pages** are resolved by the full path of the page, so `[next](README.md)` leads to the `README.md` next to it even when many pages carry that name. An anchor (`#section`) is dropped: the link leads to the start of the page. A link to a page outside the book (hidden, excluded, in another folder) becomes plain text.
 - **Table of contents.** Nested in both `nav.xhtml` and `toc.ncx`, so a reader can jump to any chapter.
 - **Working copy.** Set a *Working directory* (a vault folder) in the settings. The panel's *Working copy* switch then offers *Create working copy*: the whole folder tree, images and attachments included, is copied to `<working directory>/<vault path of the folder>`. Preview and export read the copy, and the EPUB is written next to the copy. An existing copy is never overwritten, because you renamed things there, and nothing is copied back to the original. The copy is built in a helper folder next to the target and renamed at the end, so an interrupted copy never leaves a half copy under the target name; a leftover helper folder goes to the trash on the next try.
+- **Order in the front matter.** *Write order into notes* gives every page of the previewed folder `epub_order` (its place in the book) and `epub_exclude` (`true` for what the name rule hides; an existing value of `epub_exclude` stays). Nothing else in a note changes. It writes into the working copy while that is on and exists; writing into the originals asks first. From then on `epub_order` goes before the name rule: items with a number come first, by that number, a chapter by the lowest one inside it.
+- **Book base.** *Create book base* writes `EPUB order.base` into the folder (an existing file is left alone) and opens it: the notes of that folder as table, cards, list and board, with `epub_order`, `epub_exclude` and `epub_chapter`.
+- **Board.** The *Board* view shows one column per folder of the book. Drag a page to reorder it or into another chapter (`Alt` + arrow keys do the same). This writes `epub_order` into the pages and `epub_chapter` (the folder below the book's folder, empty for the top level) into the moved one; no file is moved. Dragging needs a mouse: on a phone or tablet use the table.
 - **Create book note from folder.** The panel also keeps the earlier import: it writes a book note with one embed per file of the folder (flat, in file name order). It used to be an entry in the folder's context menu.
 
 ## Command line

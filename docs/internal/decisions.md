@@ -44,6 +44,14 @@ Der Rechtsklick auf einen Ordner bietet nur „EPUB erstellen“ und öffnet die
 
 Der Schalter steht standardmäßig aus, damit ein Name wie „2024 Rückblick“ für bestehende Ordner-Exporte nichts verändert. Das Präfix reicht bis zum ersten Buchstaben; aus seinen Ziffernfolgen wird eine Zahlenliste (`1.10` hinter `1.2`). Ziffern, die unmittelbar in einen Buchstaben übergehen (`3D Grafik`, `2FA einrichten`), bleiben Teil des Titels. Ausgeblendet wird nur, wenn alle Werte 0 sind: `0`, `00`, `0.0`; `0.5 Foo` und `01` bleiben sichtbar. Ein Name, der nach dem Entfernen des Präfix leer wäre (`01`), behält den vollen Namen als Titel. Der Titelvergleich ist natürlich und läuft nach Codepunkten statt mit `localeCompare`, damit die Reihenfolge über ICU-Versionen stabil bleibt. Die Funktionen liegen im code-kit (`name-order`), weil paperize denselben Baum für das PDF braucht.
 
+## Reihenfolge und Kapitel im Frontmatter (Stufen 2 bis 4)
+
+`epub_order` (Zahl) geht vor der Namensregel: in jeder Ebene stehen Einträge mit Zahl vorn, ein Kapitel zählt mit der kleinsten Zahl darin, damit auch Ordner ohne eigenes Frontmatter ihren Platz behalten. Der Knopf schreibt die Lesereihenfolge durchnummeriert, ein zweiter Lauf ändert nichts. `epub_chapter` ordnet eine Seite im Buch einem anderen vorhandenen Unterordner zu, ohne sie zu verschieben (Wunsch von Johannes: Ziehen schreibt ins Frontmatter; Links und Datei bleiben, wo sie sind). Ein Ordner, den es nicht gibt, wird ignoriert. Originale werden per Knopf erst nach Rückfrage beschrieben; im Kanban entscheidet, in welchem Ordner die Base liegt (Original oder Arbeitskopie).
+
+## Mermaid-Bilder immer auf weißem Grund
+
+Obsidian 1.16.2 zeichnet ein Diagramm außerhalb der Seite in seinen hellen Rückfallfarben (Linien `#1f1f1f`), auch im dunklen Theme und bei `theme: dark` in der Quelle (gemessen 2026-12-23). Der frühere dunkle Grund machte die Pfeile unsichtbar (1,01 zu 1); auf Weiß sind es 16,5 zu 1.
+
 ## Links im Ordner-Buch: voller Pfad, Anker entfallen
 
 Die Doku verlinkt mit relativen Markdown-Links. Der Weg über den Dateinamen hätte jeden Link `README.md` auf die zuletzt eingetragene Seite gelenkt, falsch und ohne Meldung; deshalb löst `link-resolver` (code-kit) den Link relativ zum Pfad der verlinkenden Seite auf und lässt eine Seite außerhalb des Buchs zu Text werden. Gemessen am echten DOM (GUI-Smoke O5, Obsidian 1.15.0): `data-href` eines Links `[x](../x.md#a)` ist der Rohtext `../x.md#a`; ein Link mit `%20` kommt dekodiert (`../my page.md`), und die Auflösung nimmt beide Formen. Anker (`#abschnitt`) entfallen in Stufe 1: der Export setzt keine Kennungen an Überschriften, und die Regel, nach der ein Anker zu einer Überschrift passt, unterscheidet sich zwischen Forge und Obsidian; beides wäre ein eigener Baustein.

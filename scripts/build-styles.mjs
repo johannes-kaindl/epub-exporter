@@ -14,6 +14,7 @@ const SOURCES = [
   ["src/vendor/kit-obsidian/theme-settings.ts", "THEME_SETTINGS_CSS"],
   ["src/vendor/kit-obsidian/settings-overview.ts", "SETTINGS_OVERVIEW_CSS"],
   ["src/vendor/kit-obsidian/setting-status.ts", "SETTING_STATUS_CSS"],
+  ["src/vendor/kit-obsidian/dropdown-measure.ts", "DROPDOWN_MEASURE_CSS"],
 ];
 
 export function buildStyles() {
