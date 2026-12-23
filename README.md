@@ -23,7 +23,7 @@ Export notes as EPUB3 — a single note, or a whole book assembled from embedded
 
 ## Requirements
 
-- **Obsidian 1.15.1** or newer.
+- **Obsidian 1.16.2** or newer.
 - Desktop **and** mobile — the plugin is not desktop-only.
 - For the chapter spine: a note whose embeds (`![[…]]`) name the chapters in the intended order. Everything else is optional.
 
@@ -93,7 +93,7 @@ Right-click a folder in the file explorer and choose **Create EPUB**. The sideba
 
 ## Command line
 
-The plugin adds commands to Obsidian's command line interface (it has to be switched on in Obsidian's general settings; the interface exists since Obsidian 1.12.2, and this plugin needs 1.15.1 anyway). They run as `obsidian <command>`, work against the running desktop app and answer in English. Put `vault=<name>` **in front of** the command to pick a vault. Add `format=json` for scripts, and read `ok` in that answer to see whether the call succeeded.
+The plugin adds commands to Obsidian's command line interface (it has to be switched on in Obsidian's general settings; the interface exists since Obsidian 1.12.2, and this plugin needs 1.16.2 anyway). They run as `obsidian <command>`, work against the running desktop app and answer in English. Put `vault=<name>` **in front of** the command to pick a vault. Add `format=json` for scripts, and read `ok` in that answer to see whether the call succeeded.
 
 | Command | Parameters | What it does |
 |---|---|---|

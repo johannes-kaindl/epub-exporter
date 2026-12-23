@@ -4,6 +4,14 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Changed
+
+- Requires Obsidian 1.16.2 or later.
+
+### Fixed
+
+- Docs now say that reordering chapters by drag or Alt+arrow keys works on desktop only.
+
 ## [0.15.2] — 2026-12-22
 
 ### Documentation

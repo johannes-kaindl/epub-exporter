@@ -25,7 +25,7 @@ Exportiert Notizen als EPUB3 — eine einzelne Notiz oder ein ganzes Buch aus ei
 
 ## Voraussetzungen
 
-- **Obsidian 1.15.1** oder neuer.
+- **Obsidian 1.16.2** oder neuer.
 - Desktop **und** Mobile — das Plugin ist nicht desktop-only.
 - Für den Kapitel-Spine: eine Notiz, deren Embeds (`![[…]]`) die Kapitel in der gewünschten Reihenfolge nennen. Alles Weitere ist optional.
 
@@ -91,7 +91,7 @@ Rechtsklick auf einen Ordner im Datei-Explorer, dann **EPUB erstellen**. Die Sei
 
 ## Kommandozeile
 
-Das Plugin ergänzt Befehle an Obsidians Kommandozeile (sie muss in Obsidians allgemeinen Einstellungen eingeschaltet sein; es gibt sie seit Obsidian 1.12.2, und dieses Plugin braucht ohnehin 1.15.1). Aufruf als `obsidian <befehl>`, gegen die laufende Desktop-App, die Antworten sind englisch. `vault=<name>` steht **vor** dem Befehl. Für Skripte `format=json` anhängen und am Feld `ok` ablesen, ob der Aufruf gelungen ist.
+Das Plugin ergänzt Befehle an Obsidians Kommandozeile (sie muss in Obsidians allgemeinen Einstellungen eingeschaltet sein; es gibt sie seit Obsidian 1.12.2, und dieses Plugin braucht ohnehin 1.16.2). Aufruf als `obsidian <befehl>`, gegen die laufende Desktop-App, die Antworten sind englisch. `vault=<name>` steht **vor** dem Befehl. Für Skripte `format=json` anhängen und am Feld `ok` ablesen, ob der Aufruf gelungen ist.
 
 | Befehl | Parameter | Was er tut |
 |---|---|---|
