@@ -6,7 +6,7 @@ Geprüft wird der Vertrag automatisch: `readme_lint.py` (Workspace-Werkzeug) gle
 
 ## Status
 
-**Stand 2026-08-30: fünf Bilder aufgenommen, `shots:check` grün.**
+**Stand 2026-12-23: sechs Bilder aufgenommen** (fünf am 2026-08-30, `sidebar-folder.png` später), `shots:check` grün.
 
 **Ein offener Punkt:** `reorder.gif` ist 820×1781, davon rund die untere Hälfte leer. Der inhaltsbewusste Zuschnitt (`inhaltsBox`), der bei `sidebar-book.png` und `settings.png` greift, hilft hier nicht — die Lesefläche (`.markdown-preview-sizer`) ist selbst ein Volle-Höhe-Container, ihre Bounding-Box ist also nicht kleiner als das Panel. Wer das angeht: nicht den Container messen, sondern dessen letztes Kind mit Text. Inhaltlich ist das GIF korrekt (das Kapitel wandert, die Notiz zieht mit), es steht als verlinkte 380-px-Vorschau und liegt mit 1,3 MB unter dem 2-MB-Budget — deshalb ist es aufgenommen und nicht blockierend. Dieser Abschnitt trägt nach jedem Lauf das Ergebnis von `npm run shots:check` — bis dahin ist er ausdrücklich offen. Das Repo war eines von vier Plugin-Repos (von 22) ohne `docs/images/`.
 
@@ -58,6 +58,38 @@ Der Ordner **war** dabei sichtbar und korrekt getroffen (`.nav-folder-title[data
 Der Punkt, den das Bild belegen sollte — *der Einstiegspunkt bestimmt den Modus* — steht weiterhin als Text in beiden READMEs unter „Ways into an export" / „Wege in den Export".
 
 **Nicht im Vertrag, bewusst:** ein Bild des fertigen EPUB in einem Lesegerät. Es wäre das überzeugendste Bild des Plugins und ist **mit diesem Treiber nicht aufnehmbar** — es entsteht außerhalb von Obsidian, und der Treiber fährt ausschließlich gegen Obsidian. Wird es gewünscht, ist es eine Handaufnahme mit eigenem Reproduktionsweg; dann gehört es mit dieser Einschränkung hier eingetragen, statt stillschweigend zu fehlen.
+
+## Store listing
+
+Rohmaterial für den README-Clip und die Store-Bilder (gebaut in clipwerk, `plugins/epub-exporter/`), nicht in einer README eingebunden. Der Treiber ist `scripts/listing.ts`, die Ausgabe liegt in `out/listing/` (nicht im Git): je Motiv ein PNG und eine JSON, dazu die Sequenz `umsortieren-export/`.
+
+```bash
+npm run build && npm run shots -- --setup
+# Zweitinstanz mit eigenem Profil und Port, Lock (--exclusive focus), Arbeitsbaum committet
+npm run listing -- --port <port> [--only ergebnis,umsortieren-export]
+npm run listing -- --list
+```
+
+Die Beispieldateien liegen in `fixture/listing/`: Buch-Notiz `Salt Marsh` mit vier Kapiteln ohne Nummern im Namen (der Dateiname ist der Titel im Inhaltsverzeichnis), eine einzelne Notiz, eine Notiz mit Mermaid-Block und der Ordner `Field Notes`. Der Treiber legt sie zu Beginn im Vault an, entfernt sie am Ende samt aller `.epub` und wird rot, wenn der Vault danach anders aussieht als vorher.
+
+Zustand: Standard-Theme dunkel, keine Statusleiste, kein Ribbon, Quelltextansicht; Desktop 150 % Zoom, Telefon 440 × 956 in der Emulation. Die Hinweise stehen unten rechts statt oben rechts, weil sie oben die Kapitelliste verdecken. Jede Buchseite stammt aus der `.epub`, die derselbe Lauf unmittelbar davor exportiert hat, gerendert mit ihrem eigenen `book.css` in einem abgetrennten Dokument; davor steht nur die Grundschriftgröße, die in einem Lesegerät der Leser wählt. Bilder und Texte in clipwerk nennen das „from the exported file“.
+
+Ein Motiv, dessen Text, Datei oder Reihenfolge nicht stimmt, ist rot und schreibt kein Bild.
+
+| Motiv | muss zeigen | geprüft wird |
+|---|---|---|
+| `ergebnis`, `-mobil` | Kapitelliste, Export-Knopf und Hinweis „EPUB saved to Salt Marsh.epub.“ | Datei in diesem Lauf geschrieben; `nav.xhtml` gleich der Liste |
+| `vorher`, `-mobil` | die vier Embed-Zeilen der Buch-Notiz | Reihenfolge der Zeilen |
+| `nachher`, `-mobil` | das Inhaltsverzeichnis aus der exportierten Datei | `nav.xhtml` gleich der Liste; Seite geparst und ganz sichtbar |
+| `bedienung` | Liste und Notiz nach einem echten `Alt+↓` | Liste und Notiz in der neuen Reihenfolge |
+| `bedienung-mobil` | Seitenleiste mit „Export as EPUB“, ohne Umsortieren | keine Griffe sichtbar |
+| `einzelnotiz`, `-mobil` | Seitenleiste zu einer einzelnen Notiz | Knopf „Export note as EPUB“ |
+| `ordner`, `-mobil` | Ordnerbaum als Buch | alle fünf Einträge des Ordners |
+| `mermaid`, `-mobil` | Seite aus der Datei mit dem Diagramm als Bild | genau ein geladenes Bild |
+| `eigener-look` | Seite aus der Datei mit eigenem CSS | der Seitengrund trägt die Farbe aus dem CSS |
+| `umsortieren-export` (Sequenz) | `Alt+↓`, Export, Hinweis, Inhaltsverzeichnis mit Zeile „Inside Salt Marsh.epub · from the exported file“ | `nav.xhtml` gleich der umsortierten Liste; gleiche Bildgröße; Schrift der Liste im Clip ≥ 26 px |
+
+`sequenz.json` trägt in `herkunft` die gemessene Zeit vom Klick bis zum Hinweis (`wartezeit_ms`), die Stellen für die Ansagen (`stellen`, Bildpixel) und den Klick (`klicks`, Anteile).
 
 ## UI-Strings, verbatim aus obsidian-kit `src/apps/epub-exporter/strings.ts`
 

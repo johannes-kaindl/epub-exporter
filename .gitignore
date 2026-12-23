@@ -10,3 +10,6 @@ docs/images/.frames/
 # Claude Code: Rules versionieren, lokale Einstellungen nicht
 .claude/*
 !.claude/rules/
+.listing.mjs
+# Store-Aufnahmen (npm run listing), Rohmaterial fuer clipwerk
+out/
