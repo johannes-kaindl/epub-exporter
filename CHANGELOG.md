@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [0.16.0] — 2026-12-24
+
 ### Added
 
 - Folder books: write the order into notes, and create a book base with an EPUB chapters view to reorder pages and move them between chapters.
