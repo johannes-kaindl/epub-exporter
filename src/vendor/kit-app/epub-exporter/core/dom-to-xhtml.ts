@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/epub-exporter/core/dom-to-xhtml.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.3, src/apps/epub-exporter/core/dom-to-xhtml.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { escapeHtmlAttr, escapeHtmlText } from "../../../kit/html-escape";
 
 export interface RenderContext {

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/epub-exporter/obsidian/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.3, src/apps/epub-exporter/obsidian/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { mergeSettings } from "../../../kit/settings";
 import { ChapterMode, AssetMode } from "../core/consolidate-plan";
 import type { FolderBookOptions } from "../core/folder-tree";
@@ -54,6 +54,7 @@ export const DEFAULT_SETTINGS: EpubExporterSettings = {
 
 // Merge persisted data (from Plugin.loadData()) onto the defaults without
 // mutating DEFAULT_SETTINGS (one-level-deep clone via the kit helper).
+// Bewusst `mergeSettings` statt `validateSettings`: unbekannte Schlüssel (aus einer neueren Version, per Sync) bleiben erhalten.
 export function coerceSettings(raw: unknown): EpubExporterSettings {
   return mergeSettings(DEFAULT_SETTINGS, raw);
 }

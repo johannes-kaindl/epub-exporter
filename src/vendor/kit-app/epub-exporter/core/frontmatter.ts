@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/epub-exporter/core/frontmatter.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.3, src/apps/epub-exporter/core/frontmatter.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { splitFrontmatter, wikilinkOf } from "../../../kit/frontmatter";
 import { isFrontmatterKeyName, patchFrontmatter } from "../../../kit/frontmatter-patch";
 import { buildFmIndex, getField, normFieldKey, type FmIndex } from "../../../kit/frontmatter-field";

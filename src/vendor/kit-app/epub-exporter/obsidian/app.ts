@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/epub-exporter/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.3, src/apps/epub-exporter/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, TFile, TFolder, Menu, WorkspaceLeaf, type App, type Plugin } from "obsidian";
 import { EXPORT_PROGRESS_STRINGS_DE, EXPORT_PROGRESS_STRINGS_EN, isExportCancelled, startExportProgress, type ExportProgress } from "../../../kit-obsidian/export-progress";
 import { readObsidianLanguage } from "../../../kit-obsidian/plugin-language";
@@ -25,13 +25,16 @@ import { prepareConsolidate, runPreparedConsolidate, gatherConsolidateInput } fr
 import { ShareFailedError } from "./output";
 import { createImportPort, folderMdBasenames, executeImport, type ImportResult } from "./import";
 import { openNote } from "../../../kit-obsidian/open-note";
-import { openSidebarView } from "../../../kit-obsidian/sidebar-view";
+import { addOpenSidebarCommand, openSidebarView } from "../../../kit-obsidian/sidebar-view";
 import { buildImportPlan } from "../core/import-plan";
 import { ConsolidateModal } from "./consolidate-modal";
 import { CoverModal } from "./cover-modal";
 import { readImageGenerationApi } from "../../../kit-obsidian/capability-apis";
 import { createCoverPort, generateCoverFor } from "./cover";
 import { insertBookFrontmatter } from "./book-frontmatter";
+import { createBookBase, writeBookOrder } from "./folder-order";
+import { registerBoardView } from "./board-view";
+import { confirmAction } from "../../../kit-obsidian/confirm";
 import { cliState, epubCliActions } from "./cli";
 import { registerCliActions } from "../../../kit-obsidian/cli-actions";
 import { buildCoverPrompt } from "../core/cover-prompt";
@@ -74,13 +77,14 @@ export class EpubExporterApp {
     // Ribbon opens the sidebar (spec §5.1 "per Ribbon erreichbar", matching the
     // sibling hub plugins). Export lives on the command, the sidebar button, and
     // the folder context menu — the ribbon is the panel's entry point, not an export.
-    this.plugin.addRibbonIcon("book", t("cmd.openSidebar"), () => { void this.openHub(); });
+    this.plugin.addRibbonIcon("book", t("ribbon.openSidebar"), () => { void this.openHub(); });
 
     this.plugin.addCommand({ id: "export-epub", name: t("cmd.export"), callback: () => { void this.exportActive(); } });
     this.plugin.addCommand({ id: "insert-book-frontmatter", name: t("cmd.insertFrontmatter"), callback: () => { void this.insertFrontmatterFor(this.app.workspace.getActiveFile()); } });
 
     this.plugin.registerView(VIEW_TYPE_EPUB_HUB, (leaf: WorkspaceLeaf) => new EpubHubView(leaf, this.makeBridge()));
-    this.plugin.addCommand({ id: "open-sidebar", name: t("cmd.openSidebar"), callback: () => { void this.openHub(); } });
+    registerBoardView(this.plugin, () => this.settings);
+    addOpenSidebarCommand(this.plugin, { id: "open-sidebar", lang: getLang(), open: () => { void this.openHub(); } });
 
     this.plugin.addCommand({
       id: "generate-cover",
@@ -202,6 +206,55 @@ export class EpubExporterApp {
       new Notice(t("notice.workCopyFailed"));
     }
     await this.refreshHub();
+  }
+
+  /** Writes order and exclusion into the notes of what the sidebar previews: the working copy while that is on and exists,
+   *  else the original, and the original only after a confirmation. */
+  private async writeFolderOrder(): Promise<void> {
+    const selection = this.folderSelection;
+    if (selection === null) return;
+    const { sourcePath, workCopy } = resolveFolderSource(this.app, selection, this.settings);
+    if (sourcePath === selection) {
+      const hint = workCopy.available ? t("modal.order.copyHint") : t("modal.order.noCopyHint");
+      const ok = await confirmAction(this.app, {
+        title: t("modal.order.title"),
+        message: [t("modal.order.message", sourcePath), hint],
+        confirmLabel: t("modal.order.confirm"),
+        cancelLabel: t("modal.consolidate.cancel"),
+        warning: false,
+      });
+      if (!ok) return;
+    }
+    try {
+      const res = await writeBookOrder(this.app, sourcePath, this.settings);
+      if (res === null) new Notice(t("notice.orderBusy"));
+      else if (res.refused) new Notice(t("notice.orderRefused", res.failed.length, res.failed[0] ?? ""));
+      else {
+        new Notice(t("notice.orderWritten", res.written, res.unchanged));
+        if (res.failed.length > 0) new Notice(t("notice.orderFailed", res.failed.length));
+      }
+    } catch (e) {
+      console.error("EPUB Exporter: writing the order failed", e);
+      new Notice(t("notice.orderFailed", 1));
+    }
+    await this.refreshHub();
+  }
+
+  private async createFolderBase(): Promise<void> {
+    const selection = this.folderSelection;
+    if (selection === null) return;
+    const { sourcePath } = resolveFolderSource(this.app, selection, this.settings);
+    try {
+      const res = await createBookBase(this.app, sourcePath, {
+        table: t("base.table"), cards: t("base.cards"), list: t("base.list"),
+        board: t("base.board"), order: t("base.order"), exclude: t("base.exclude"), chapter: t("base.chapter"),
+      });
+      new Notice(t(res.created ? "notice.baseCreated" : "notice.baseExists", res.path));
+      await openNote(this.app, res.path);
+    } catch (e) {
+      console.error("EPUB Exporter: creating the base failed", e);
+      new Notice(t("notice.baseFailed"));
+    }
   }
 
   private exportSelectedFolder(): void {
@@ -490,6 +543,8 @@ export class EpubExporterApp {
         onFolderToggleWorkCopy: () => { void this.toggleWorkCopy(); },
         onFolderCreateWorkCopy: () => { void this.createWorkCopy(); },
         onFolderImport: () => this.importSelectedFolder(),
+        onFolderWriteOrder: () => { void this.writeFolderOrder(); },
+        onFolderCreateBase: () => { void this.createFolderBase(); },
         onFolderClose: () => { void this.closeFolderMode(); },
         onExport: () => {
           const file = resolveTargetFile(this.app);

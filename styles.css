@@ -67,6 +67,62 @@
   font-size: var(--font-ui-smaller);
   color: var(--text-error);
 }
+.epub-board {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  height: 100%;
+  overflow: auto;
+  padding: var(--size-4-3);
+}
+.epub-board-hint {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+.epub-board-folder {
+  font-weight: var(--font-semibold);
+  overflow-wrap: anywhere;
+}
+.epub-board-error {
+  color: var(--text-error);
+}
+.epub-board-columns {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--size-4-3);
+}
+.epub-board-column {
+  flex: 0 0 14rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
+  min-height: 8rem;
+  padding: var(--size-4-2);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+.epub-board-column-title {
+  font-weight: var(--font-semibold);
+  font-size: var(--font-ui-small);
+  overflow-wrap: anywhere;
+}
+.epub-board-card {
+  padding: var(--size-4-2);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-primary);
+  overflow-wrap: anywhere;
+}
+.epub-board-card[draggable="true"] {
+  cursor: grab;
+}
+.epub-board-card:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+}
+.epub-board-column.is-drop-target,
+.epub-board-card.is-drop-target {
+  outline: 2px dashed var(--interactive-accent);
+}
 .epub-sb-btn {
   margin-top: 0.2rem;
 }
@@ -155,6 +211,10 @@
 .epub-cover-modal .epub-cover-prompt { width: 100%; resize: vertical; }
 .epub-cover-status { margin-top: var(--size-4-2); }
 
+/* ── MODAL_TITLE_CSS (src/vendor/kit-obsidian/confirm.ts) ── */
+body:not(.is-phone) .okit-titled-modal .modal-title { padding-inline-end: var(--size-4-8); }
+body.is-phone .okit-titled-modal .modal-title { padding-inline: var(--size-4-16); white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
+
 /* ── STATUS_INDICATOR_CSS (src/vendor/kit-obsidian/status-indicator.ts) ── */
 .okit-status { display: flex; gap: var(--size-2-2); align-items: center; font-size: var(--font-ui-small); color: var(--text-muted); }
 .okit-status-icon { display: inline-flex; align-items: center; }
@@ -214,7 +274,14 @@
 
 /* ── SETTING_STATUS_CSS (src/vendor/kit-obsidian/setting-status.ts) ── */
 .okit-setting-status-host { flex-wrap: wrap; }
-.okit-setting-status-host > .setting-item-info { flex: 1 1 0; }
+.okit-setting-status-host > .setting-item-info { flex: 1 1 12em; }
+.okit-setting-status-host > .setting-item-control { flex: 0 1 auto; margin-inline-start: auto; }
 .okit-setting-status { flex: 1 1 100%; display: flex; flex-direction: column; gap: var(--size-4-1); margin-top: var(--size-4-1); }
 .okit-setting-status:empty { display: none; }
 .okit-setting-status .okit-status-label { overflow-wrap: anywhere; }
+
+/* ── DROPDOWN_MEASURE_CSS (src/vendor/kit-obsidian/dropdown-measure.ts) ── */
+.setting-item .dropdown.is-measuring {
+  left: -10000px;
+  top: 0;
+}

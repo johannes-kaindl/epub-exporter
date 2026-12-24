@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/epub-exporter/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.3, src/apps/epub-exporter/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Die eigenen Regeln der App (Welle 42, gehoben aus epub-exporter@1bb007b `styles.css`; nur Theme-Variablen, UI-STANDARD §3). Das Kit injiziert kein CSS: das Plugin erzeugt seine `styles.css`
  *  aus dieser Konstante und den `*_CSS`-Konstanten der vendorten Bausteine (`STATUS_INDICATOR_CSS`, `RENDER_NOTE_CSS`, `SETTING_BODY_HOST_CSS`, `THEME_SETTINGS_CSS`, `SETTINGS_OVERVIEW_CSS`); sein Verdrahtungstest vergleicht beide. Reines Literal. */
 export const EPUB_EXPORTER_CSS = `/* EPUB Exporter — sidebar (Plan 4). Theme-neutral: leans on Obsidian variables. */
@@ -66,6 +66,62 @@ export const EPUB_EXPORTER_CSS = `/* EPUB Exporter — sidebar (Plan 4). Theme-n
 .epub-sb-warning {
   font-size: var(--font-ui-smaller);
   color: var(--text-error);
+}
+.epub-board {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  height: 100%;
+  overflow: auto;
+  padding: var(--size-4-3);
+}
+.epub-board-hint {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+.epub-board-folder {
+  font-weight: var(--font-semibold);
+  overflow-wrap: anywhere;
+}
+.epub-board-error {
+  color: var(--text-error);
+}
+.epub-board-columns {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--size-4-3);
+}
+.epub-board-column {
+  flex: 0 0 14rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
+  min-height: 8rem;
+  padding: var(--size-4-2);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+.epub-board-column-title {
+  font-weight: var(--font-semibold);
+  font-size: var(--font-ui-small);
+  overflow-wrap: anywhere;
+}
+.epub-board-card {
+  padding: var(--size-4-2);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-primary);
+  overflow-wrap: anywhere;
+}
+.epub-board-card[draggable="true"] {
+  cursor: grab;
+}
+.epub-board-card:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+}
+.epub-board-column.is-drop-target,
+.epub-board-card.is-drop-target {
+  outline: 2px dashed var(--interactive-accent);
 }
 .epub-sb-btn {
   margin-top: 0.2rem;

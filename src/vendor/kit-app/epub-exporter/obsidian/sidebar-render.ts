@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/epub-exporter/obsidian/sidebar-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.3, src/apps/epub-exporter/obsidian/sidebar-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { renderEmptyState } from "../../../kit-obsidian/empty-state";
 import { setIcon, Platform } from "obsidian";
 import { FolderPreview, SidebarModel } from "../core/sidebar-model";
@@ -23,6 +23,8 @@ export interface SidebarHandlers {
   onFolderToggleWorkCopy?(): void;
   onFolderCreateWorkCopy?(): void;
   onFolderImport?(): void;
+  onFolderWriteOrder?(): void;
+  onFolderCreateBase?(): void;
   onFolderClose?(): void;
 }
 
@@ -294,4 +296,9 @@ function renderFolder(root: HTMLElement, folder: FolderPreview, handlers: Sideba
   exportBtn.addEventListener("click", () => handlers.onFolderExport?.());
   const importBtn = root.createEl("button", { cls: "epub-sb-btn epub-sb-action-import", text: t("view.folder.import") });
   importBtn.addEventListener("click", () => handlers.onFolderImport?.());
+  if (folder.rows.length === 0) return;
+  const orderBtn = root.createEl("button", { cls: "epub-sb-btn epub-sb-action-order", text: t("view.folder.writeOrder") });
+  orderBtn.addEventListener("click", () => handlers.onFolderWriteOrder?.());
+  const baseBtn = root.createEl("button", { cls: "epub-sb-btn epub-sb-action-base", text: t("view.folder.createBase") });
+  baseBtn.addEventListener("click", () => handlers.onFolderCreateBase?.());
 }

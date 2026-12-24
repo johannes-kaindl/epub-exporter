@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.161.1"
+      "ref": "0.164.3"
     },
     "code-kit": {
-      "ref": "0.131.1"
+      "ref": "0.136.0"
     }
   },
   "targets": [
@@ -180,7 +180,9 @@
         "capability-apis",
         "empty-state",
         "external-settings",
-        "plugin-settings"
+        "plugin-settings",
+        "document-sheets",
+        "dropdown-measure"
       ],
       "rewrite": [
         [
@@ -242,7 +244,9 @@
         "spine-parser",
         "spine-reorder",
         "uuid",
-        "book-theme"
+        "book-theme",
+        "board",
+        "book-order"
       ],
       "rewrite": [
         [
@@ -283,7 +287,9 @@
         "sidebar-render",
         "work-copy",
         "theme",
-        "mermaid-png"
+        "mermaid-png",
+        "board-view",
+        "folder-order"
       ],
       "rewrite": [
         [

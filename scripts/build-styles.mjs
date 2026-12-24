@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCES = [
   ["src/vendor/kit-app/epub-exporter/styles.ts", "EPUB_EXPORTER_CSS"],
+  ["src/vendor/kit-obsidian/confirm.ts", "MODAL_TITLE_CSS"],
   ["src/vendor/kit-obsidian/status-indicator.ts", "STATUS_INDICATOR_CSS"],
   ["src/vendor/kit-obsidian/render-note.ts", "RENDER_NOTE_CSS"],
   ["src/vendor/kit-obsidian/setting-body-host.ts", "SETTING_BODY_HOST_CSS"],
