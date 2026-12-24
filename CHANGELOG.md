@@ -4,6 +4,14 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- Folder books: write the order into notes, and create a book base with an EPUB chapters view to reorder pages and move them between chapters.
+
+### Fixed
+
+- Mermaid diagrams exported from a dark theme no longer have invisible arrows.
+
 ## [0.15.4] — 2026-12-23
 
 ### Fixed
