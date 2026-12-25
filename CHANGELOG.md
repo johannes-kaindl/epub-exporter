@@ -9,9 +9,11 @@ All notable changes to this project are documented here. Format based on [Keep a
 - A picture from the web, which was silently left out of the book, is now a link with the name of the picture (inside a link only its name).
 - On a computer, an export no longer requests the web addresses in your notes. This is not confirmed on iPhone and iPad. A YouTube or X address and some raw HTML inside an embedded note still load once, see SECURITY.md.
 - A Mermaid diagram that would load something from the web stays as code.
+- A theme file of yours that refers to something outside (`@import`, a `url()` to another place) or cannot be checked is named in a notice after the export, with the line. Until now it was missing from the book without a word. A theme installed in Obsidian does not count.
 
 ### Fixed
 
+- Command line: a control character in an answer (from a note title, for example) can no longer clear the terminal or cover earlier lines.
 - README: web links stay links in the book. The earlier text said that links pointing outside become plain text.
 
 ## [0.16.0] — 2026-12-24
