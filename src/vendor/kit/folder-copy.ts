@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.3, src/pure/folder-copy.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/pure/folder-copy.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Abbruchsichere Kopie eines Ordners im Vault: Ziel bestimmen (mit Schutz „nicht in sich selbst“), Plan bauen, im Hilfsordner neben dem Ziel aufbauen, erst am Ende umbenennen. Kein obsidian-Import: Dateizugriffe
 // kommen als `FolderCopyPort`. Herkunft: App `epub-exporter` `core/work-copy.ts` und `obsidian/work-copy.ts` (gehoben Welle 48, F26). Unterschiede, mit Grund: (1) Arbeitsordner und Suffix sind Parameter;
 // (2) Fehler der Vorlage: eine Quelle, die es nicht (mehr) gibt, ergab einen leeren Zielordner, den der nächste Lauf für eine fertige Kopie hielt; `planFolderCopy` liefert dafür `null`.

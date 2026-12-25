@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.3, src/apps/epub-exporter/obsidian/cover.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/apps/epub-exporter/obsidian/cover.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { createExclusive } from "../../../kit-obsidian/path-reservation";
 import { App, base64ToArrayBuffer, normalizePath } from "obsidian";
 import { setCoverPath } from "../core/frontmatter";
@@ -88,6 +88,7 @@ export async function generateCoverFor(
 export function createCoverPort(app: App): CoverPort {
   return {
     exists(path) {
+      // `getAbstractFileByPath`: Belegungsprobe, auch ein Ordner belegt den Namen (`getFileByPath` sähe ihn nicht).
       return app.vault.getAbstractFileByPath(normalizePath(path)) !== null;
     },
     async writeBinary(path, base64) {

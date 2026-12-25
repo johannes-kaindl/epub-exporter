@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.3, src/apps/epub-exporter/core/consolidate-plan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/apps/epub-exporter/core/consolidate-plan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { sanitizeBase } from "./output-path";
 import { baseName } from "../../../kit/rel-path";
 import { foldCase } from "../../../kit/fold-case";
@@ -6,6 +6,7 @@ import { matchEmbedLine } from "./spine-parser";
 import { listAllFences } from "../../../kit/fences";
 import { findInlineCodeSpans } from "../../../kit/code-spans";
 
+// Nicht `splitFileName`: Punkt und Schreibweise der Endung bleiben, sonst hieße `Bild.PNG` nach dem Verschieben `Bild.png`.
 function splitExt(name: string): [string, string] {
   const dot = name.lastIndexOf(".");
   return dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];

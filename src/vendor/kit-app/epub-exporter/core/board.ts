@@ -1,7 +1,8 @@
-// vendored from obsidian-kit@0.164.3, src/apps/epub-exporter/core/board.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/apps/epub-exporter/core/board.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The kanban view over the book: one column per folder of the book, a card per page; a drag changes the order and the chapter.
 import { buildBookTree, flattenPages, type BookNode, type BookTree, type FolderBookOptions, type FolderFileInput } from "./folder-tree";
 import { orderPatches, type NoteOrderPatch } from "./book-order";
+import { vaultDirname } from "../../../kit/vault-path";
 
 export interface BoardCard {
   path: string;
@@ -31,7 +32,7 @@ export function boardColumns(rootPath: string, files: readonly FolderFileInput[]
   const known = new Set(columns.map((c) => c.folder));
   for (const f of files) {
     const below = relativeFolder(rootPath, f.path);
-    const folder = below.includes("/") ? below.slice(0, below.lastIndexOf("/")) : "";
+    const folder = vaultDirname(below);
     if (!known.has(folder)) {
       known.add(folder);
       columns.push({ folder, cards: [] });
@@ -62,7 +63,7 @@ export function movePatches(
   const current = columns.find((c) => c.cards.some((card) => card.path === path));
   if (!column || !current || (before !== null && !column.cards.some((c) => c.path === before))) return [];
   const below = relativeFolder(rootPath, path);
-  const home = below.includes("/") ? below.slice(0, below.lastIndexOf("/")) : "";
+  const home = vaultDirname(below);
   const changes = current.folder !== folder;
   const chapter = folder === "" ? TOP_LEVEL : folder;
   const others = column.cards.filter((c) => c.path !== path).map((c) => place.get(c.path) ?? 0);

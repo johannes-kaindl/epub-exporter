@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.164.3"
+      "ref": "0.170.0"
     },
     "code-kit": {
-      "ref": "0.136.0"
+      "ref": "0.146.0"
     }
   },
   "targets": [
@@ -65,7 +65,9 @@
         "iso-date",
         "list-summary",
         "validate-input",
-        "crop"
+        "crop",
+        "read-value",
+        "visible-line"
       ]
     },
     {
@@ -74,7 +76,9 @@
       "from": "src/ts/web",
       "modules": [
         "macrotask-pause",
-        "svg-guard"
+        "svg-guard",
+        "leave-tree",
+        "remote-resources"
       ],
       "rewrite": [
         [
@@ -110,7 +114,10 @@
         "tasknotes-provider",
         "tasknotes-source",
         "tool-provider",
-        "vault-crews-source"
+        "vault-crews-source",
+        "html-scan",
+        "image-source",
+        "marked-path"
       ],
       "rewrite": [
         [
@@ -182,7 +189,8 @@
         "external-settings",
         "plugin-settings",
         "document-sheets",
-        "dropdown-measure"
+        "dropdown-measure",
+        "render-remote-block"
       ],
       "rewrite": [
         [

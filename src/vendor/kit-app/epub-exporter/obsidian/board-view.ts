@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.3, src/apps/epub-exporter/obsidian/board-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/apps/epub-exporter/obsidian/board-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The Bases view "EPUB chapters": the book of the folder the `.base` lies in, one column per chapter. It writes only front matter,
 // only in a base `bookBaseText` made, and asks before it writes into notes outside the working directory.
 import { BasesView, Notice, type Plugin, type QueryController, type TFile } from "obsidian";

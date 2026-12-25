@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.3, src/apps/epub-exporter/obsidian/sidebar-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/apps/epub-exporter/obsidian/sidebar-render.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { renderEmptyState } from "../../../kit-obsidian/empty-state";
 import { setIcon, Platform } from "obsidian";
 import { FolderPreview, SidebarModel } from "../core/sidebar-model";

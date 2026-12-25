@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.3, src/apps/epub-exporter/obsidian/output.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/apps/epub-exporter/obsidian/output.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App } from "obsidian";
 import type { EpubExporterSettings } from "./settings";
 import { readOutputTarget, type OutputTarget } from "../../../kit-obsidian/output-destination-setting";

@@ -1,9 +1,10 @@
-// vendored from obsidian-kit@0.164.3, src/apps/epub-exporter/core/folder-tree.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/apps/epub-exporter/core/folder-tree.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { firstHeadingText } from "../../../kit/heading-title";
 import { buildFolderTree, pageTitle, type FolderTreeNode } from "../../../kit/folder-tree";
 import { buildFmIndex, getField } from "../../../kit/frontmatter-field";
-import { noteName } from "../../../kit/rel-path";
+import { noteName, baseName } from "../../../kit/rel-path";
 import { chapterTitleOf } from "./frontmatter";
+import { vaultDirname } from "../../../kit/vault-path";
 
 export interface FolderBookOptions {
   /** Read a number in front of a name as order (and `0` as "hide"); off = plain natural order of the full name. */
@@ -74,8 +75,8 @@ function filedPaths(rootPath: string, files: readonly FolderFileInput[]): { file
   const suffixed = new Set<string>(); // of those, the ones whose name was changed to keep it apart
   for (const f of files) {
     const wanted = f.chapter ? f.chapter.replace(/^\/+|\/+$/g, "") : undefined;
-    const name = f.path.slice(f.path.lastIndexOf("/") + 1);
-    const home = f.path.slice(root.length, Math.max(root.length, f.path.length - name.length - 1));
+    const name = baseName(f.path);
+    const home = vaultDirname(f.path.slice(root.length));
     let seen = f.path;
     if (wanted !== undefined && wanted !== home && folders.has(wanted)) {
       seen = `${root}${wanted === "" ? "" : `${wanted}/`}${name}`;

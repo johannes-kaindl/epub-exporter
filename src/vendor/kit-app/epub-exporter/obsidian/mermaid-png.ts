@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.3, src/apps/epub-exporter/obsidian/mermaid-png.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/apps/epub-exporter/obsidian/mermaid-png.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // A Mermaid source as a PNG for the book: e-readers draw no Mermaid, and the diagram as code says nothing to a reader.
 // Drawn by the kit (`renderMermaidSvg`, checked SVG) and rasterized (`rasterizeSvg`); `null` keeps the block as code.
 import { renderMermaidSvg } from "../../../kit-obsidian/mermaid-svg";

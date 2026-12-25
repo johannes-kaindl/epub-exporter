@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.3, src/apps/epub-exporter/obsidian/folder-order.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/apps/epub-exporter/obsidian/folder-order.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The writers of the folder mode: order into the notes' front matter (button and board), and the `.base` file over them.
 // Every number is worked out from the text on disk, not from the metadata cache, which lags behind a write.
 import { getFrontMatterInfo, parseYaml, type App, type TFile } from "obsidian";

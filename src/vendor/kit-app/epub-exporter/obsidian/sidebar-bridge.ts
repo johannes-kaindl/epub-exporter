@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.3, src/apps/epub-exporter/obsidian/sidebar-bridge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/apps/epub-exporter/obsidian/sidebar-bridge.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App } from "obsidian";
 import { resolveLinkTarget } from "../../../kit-obsidian/resolve-link";
 import { SidebarSnapshot, WorkCopyState, buildBookChapters, buildFolderRows } from "../core/sidebar-model";
@@ -40,6 +40,7 @@ export async function buildSnapshot(app: App, defaultLanguage: string): Promise<
 export function resolveFolderSource(app: App, folderPath: string, settings: EpubExporterSettings): { sourcePath: string; workCopy: WorkCopyState } {
   const copy = folderCopyTarget(settings.workDir, folderPath);
   const workCopy: WorkCopyState = copy.ok
+    // `getAbstractFileByPath`: die Arbeitskopie ist ein Ordner; gefragt ist, ob der Pfad belegt ist.
     ? { available: true, enabled: settings.useWorkCopy, path: copy.path, exists: app.vault.getAbstractFileByPath(copy.path) !== null }
     : { available: false, reason: copy.reason };
   const sourcePath = workCopy.available && workCopy.enabled && workCopy.exists ? workCopy.path : folderPath;

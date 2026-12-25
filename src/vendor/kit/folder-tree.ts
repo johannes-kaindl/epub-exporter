@@ -1,4 +1,4 @@
-// vendored from code-kit@0.136.0, src/ts/pure/folder-tree.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.146.0, src/ts/pure/folder-tree.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Origin: epub-exporter@5c2c2a5 src/core/folder-tree.ts (`buildBookTree`, `flattenPages`, `collectDirs`, `buildLevel`), lifted and changed (Welle 36, h1b,
 // order 5 of the hypertext-exporter design, spec sections 7.2, 10.3 and 14). The carrier stays as it is until the breadth moves it; its tests are copied into
 // tests/folder-tree.test.ts behind a thin adapter (the carrier's `FolderFileInput` becomes a frontmatter object, its `chapter` a `group`) and pass against this version.
@@ -35,6 +35,7 @@ import { foldCase } from "./fold-case";
 import { isInFolder } from "./folder-scope";
 import { buildFmIndex, getField, type FmIndex } from "./frontmatter-field";
 import { compareCodePoints, compareOrderedNames, parseOrderedName, type OrderedName } from "./name-order";
+import { nonEmptyTrimmed } from "./read-value";
 import { normalizeRelPath } from "./rel-path";
 
 /** One note: its path, its frontmatter (any value; only a plain object is read) and the plain text of its first heading (`firstHeadingText`), if the caller has it. */
@@ -135,8 +136,7 @@ function newDir(name: string, path: string): Dir {
 
 function textField(idx: FmIndex | null, names: readonly string[] | undefined): string | null {
   if (idx === null || !names || names.length === 0) return null;
-  const v = getField(idx, names);
-  return typeof v === "string" && v.trim() !== "" ? v.trim() : null;
+  return nonEmptyTrimmed(getField(idx, names)) ?? null;
 }
 
 function orderField(idx: FmIndex | null, names: readonly string[] | undefined): number | null {

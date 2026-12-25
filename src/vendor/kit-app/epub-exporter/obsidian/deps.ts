@@ -1,10 +1,11 @@
-// vendored from obsidian-kit@0.164.3, src/apps/epub-exporter/obsidian/deps.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.170.0, src/apps/epub-exporter/obsidian/deps.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, TFile, TFolder } from "obsidian";
 import { withRenderedNote, type RenderNoteOptions } from "../../../kit-obsidian/render-note";
 import { AssemblerDeps, ImageSource, NoteData } from "./book-assembler";
 import { resolveLinkTarget } from "../../../kit-obsidian/resolve-link";
 import { dataUrlToBytes } from "../../../kit/data-url";
 import { freezeRenderedDom, type ExportFreezePorts } from "../../../kit/export-freeze";
+import { mermaidLoadsRemote, takeParkedAddress } from "../../../kit-obsidian/render-remote-block";
 import { extractCodeBlocks, parseCodePlaceholder, type ExtractedCode } from "../core/code-blocks";
 import { mermaidPng } from "./mermaid-png";
 import { stripFrontmatter } from "../core/frontmatter";
@@ -25,11 +26,36 @@ function inlineImage(src: string): ImageSource | null {
 /** The element factory of `freezeRenderedDom` (Obsidian's global `createEl`); a test passes its own. */
 const FREEZE_PORTS: ExportFreezePorts = { createEl: (tag) => createEl(tag) };
 
-/** The pictures of the Mermaid blocks among `codes`, by their index; `null` for one that could not be drawn. */
+/** `address` as a link target EPUB accepts (EPUBCheck rejects spaces, `|`, brackets and a lone `%`); `null` when it is no address. */
+function linkAddress(address: string): string | null {
+  try {
+    return new URL(address).href.replace(/[|\\^[\]`{}"<> ]/g, encodeURIComponent).replace(/%(?![0-9a-f]{2})/gi, "%25");
+  } catch {
+    return null;
+  }
+}
+
+/** A picture from the web is not part of the book, so it is not fetched either. The reader gets a link in its place, named like the picture; inside a link only the name, because EPUB allows no link in a link.
+ *  Returns how many there were. */
+function linkRemotePictures(root: HTMLElement): number {
+  let count = 0;
+  for (const img of Array.from(root.querySelectorAll("img"))) {
+    const address = takeParkedAddress(img);
+    if (address === null || !/^https?:/i.test(address)) continue;
+    const text = img.getAttribute("alt")?.trim() || address;
+    const href = linkAddress(address);
+    if (href === null || img.closest("a") !== null) img.replaceWith(text);
+    else img.replaceWith(createEl("a", { href, text }));
+    count++;
+  }
+  return count;
+}
+
+/** The pictures of the Mermaid blocks among `codes`, by their index; `null` for one that could not be drawn or that would load something from the web. */
 async function drawDiagrams(codes: readonly ExtractedCode[], draw: DiagramPort): Promise<Map<number, string | null>> {
   const pictures = new Map<number, string | null>();
   for (const [i, code] of codes.entries()) {
-    if (code.lang?.toLowerCase() === "mermaid") pictures.set(i, await draw(code.text));
+    if (code.lang?.toLowerCase() === "mermaid") pictures.set(i, mermaidLoadsRemote(code.text) ? null : await draw(code.text));
   }
   return pictures;
 }
@@ -65,11 +91,13 @@ export function createAssemblerDeps(
       const pictures = await drawDiagrams(codes, diagram);
       // Kit renderer: host attached to the document (Mermaid and callout icons draw), deadline, settle rule,
       // and a wait for the metadata cache of section embeds (`![[X#Heading]]` right after X was created or changed).
-      return withRenderedNote({ app, markdown: stripped, sourcePath, ...renderOverrides }, ({ root, findings }) => {
+      return withRenderedNote({ app, markdown: stripped, sourcePath, remote: "block", ...renderOverrides }, ({ root, findings }) => {
+        const remotePictures = linkRemotePictures(root);
         // Freeze for a static page: a canvas becomes a picture, controls fall, note embeds become blocks the reader accepts.
         const frozen = freezeRenderedDom(root, freezePorts);
         const dropped = frozen.findings.filter((f) => f.kind === "canvas-failed").map(() => "canvas");
         for (const picture of pictures.values()) if (picture === null) dropped.push("mermaid");
+        for (let i = 0; i < remotePictures; i++) dropped.push("image");
         placeDiagrams(root, pictures, freezePorts);
         return use({ root, codes, findings, dropped });
       });
