@@ -4,6 +4,16 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Changed
+
+- A picture from the web, which was silently left out of the book, is now a link with the name of the picture (inside a link only its name).
+- On a computer, an export no longer requests the web addresses in your notes. This is not confirmed on iPhone and iPad. A YouTube or X address and some raw HTML inside an embedded note still load once, see SECURITY.md.
+- A Mermaid diagram that would load something from the web stays as code.
+
+### Fixed
+
+- README: web links stay links in the book. The earlier text said that links pointing outside become plain text.
+
 ## [0.16.0] — 2026-12-24
 
 ### Added
