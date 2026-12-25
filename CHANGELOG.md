@@ -7,7 +7,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 ### Changed
 
 - A picture from the web, which was silently left out of the book, is now a link with the name of the picture (inside a link only its name).
-- On a computer, an export no longer requests the web addresses in your notes. This is not confirmed on iPhone and iPad. A YouTube or X address and some raw HTML inside an embedded note still load once, see SECURITY.md.
+- On a computer, an export no longer requests the web addresses in your notes. On an iPhone, Obsidian still requests a picture written as `![](https://…)` during the export, although it is not in the book. iPad is not measured. A YouTube or X address and some raw HTML inside an embedded note still load once, see SECURITY.md.
 - A Mermaid diagram that would load something from the web stays as code.
 - A theme file of yours that refers to something outside (`@import`, a `url()` to another place) or cannot be checked is named in a notice after the export, with the line. Until now it was missing from the book without a word. A theme installed in Obsidian does not count.
 

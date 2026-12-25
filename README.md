@@ -179,7 +179,7 @@ The EPUB is built entirely inside the plugin, without an EPUB or ZIP library: a 
 
 Each chapter is rendered by Obsidian and then translated from the DOM into XHTML. Whatever EPUB does not know is degraded to the closest element rather than dropped — a notice reports how many elements that affected. Code blocks are swapped for placeholders before rendering and put back unchanged afterwards, so no syntax highlighting ends up in the book; a Mermaid block goes in as a picture of the diagram (one that cannot be drawn stays as code). Images from the vault are stored once each with the media type read from their content (PNG, JPEG, GIF, SVG, WebP), and a chart drawn on a canvas becomes a picture; a picture from the web is not embedded, the book has a link in its place; web links stay links, links to notes within the same book become internal jump targets, links to other notes become plain text.
 
-On a computer the export does not request the web pictures in your notes. On iPhone and iPad this is not confirmed. One limit applies everywhere: a YouTube or X address and some raw HTML (for example the `poster` of a video, a web address in a `style`, or an `<iframe>`) inside an *embedded* note still load once while the note is drawn.
+On a computer the export does not request the web pictures in your notes. On an iPhone, Obsidian still requests a picture written as `![](https://…)` while it draws the note for the export; it is not in the book. iPad is not measured. One limit applies everywhere: a YouTube or X address and some raw HTML (for example the `poster` of a video, a web address in a `style`, or an `<iframe>`) inside an *embedded* note still load once while the note is drawn.
 
 ## Documentation
 
