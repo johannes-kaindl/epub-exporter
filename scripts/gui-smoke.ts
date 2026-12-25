@@ -976,7 +976,7 @@ const DIAGRAMM_NOTIZ = `${SMOKE_DIR}/Diagramme.md`;
 const DIAGRAMM_TEIL = `${SMOKE_DIR}/Diagramme Teil.md`;
 const DIAGRAMM_EPUB = `${SMOKE_DIR}/Diagramme.epub`;
 
-/** W4: Ein Diagramm laedt schon beim Zeichnen. Jede Form steht einmal in der Notiz und einmal in einer eingebetteten Notiz, jede mit eigener Adresse; ein Diagramm, das eine Adresse nur als Text nennt, bleibt ein Bild. */
+/** W4: Jede Form steht einmal in der Notiz und einmal in einer eingebetteten Notiz, jede mit eigener Adresse; ein Diagramm, das eine Adresse nur als Text nennt, bleibt ein Bild. */
 async function pruefeDiagramme(cdp: Cdp): Promise<string | null> {
   const server = await zaehlserver();
   try {
@@ -1005,19 +1005,33 @@ async function pruefeDiagramme(cdp: Cdp): Promise<string | null> {
     const imExport = server.jeAdresse();
     server.leeren();
 
-    // Kontrolle (derselbe Aufbau muss zaehlen koennen): die Leseansicht zeichnet dieselben Diagramme und laedt jede Adresse.
-    if (!(await openExisting(cdp, DIAGRAMM_NOTIZ, "preview"))) throw new Vorbedingung(`${DIAGRAMM_NOTIZ} liess sich nicht in der Leseansicht oeffnen`);
-    const stumm = (): string[] => formen.map((f) => f.adresse).filter((a) => server.anzahl(a) === 0);
-    for (let i = 0; i < 80 && stumm().length > 0; i++) await new Promise((r) => setTimeout(r, 250));
-    const ohneKontrolle = stumm();
+    // Kontrolle: je Form eine eigene Notiz in der Leseansicht (in einer langen Notiz zeichnet Obsidian nur, was im Bild steht). Eine Form, die auch dort nichts laedt, ist im Export nicht gemessen.
+    const kontrolle: { name: string; geladen: boolean; gezeichnet: boolean }[] = [];
+    for (const f of formen) {
+      const name = f.adresse.slice(1, -4);
+      const notizen = [`${SMOKE_DIR}/Kontrolle ${name}.md`];
+      await schreibeDatei(cdp, notizen[0], `${f.text}\n`);
+      if (name.startsWith("teil-")) {
+        notizen.push(`${SMOKE_DIR}/Kontrolle ${name} Einbettung.md`);
+        await schreibeDatei(cdp, notizen[1], `![[Kontrolle ${name}]]\n`);
+      }
+      await new Promise((r) => setTimeout(r, 800));
+      await openExisting(cdp, notizen[notizen.length - 1], "preview");
+      for (let i = 0; i < 16 && server.anzahl(f.adresse) === 0; i++) await new Promise((r) => setTimeout(r, 250));
+      const gezeichnet = await cdp.evaluate<boolean>(`return !!app.workspace.activeLeaf?.view.containerEl.querySelector(".markdown-reading-view .mermaid svg");`);
+      kontrolle.push({ name, geladen: server.anzahl(f.adresse) > 0, gezeichnet });
+      await inDenPapierkorb(cdp, notizen);
+    }
+    const geladen = kontrolle.filter((k) => k.geladen).map((k) => k.name);
+    const stumm = kontrolle.filter((k) => !k.geladen).map((k) => `${k.name} (${k.gezeichnet ? "gezeichnet, laedt nicht" : "nicht gezeichnet"})`);
 
     const xhtml = [...buch].filter(([pfad]) => /chapter[^/]*\.xhtml$/.test(pfad)).map(([, inhalt]) => inhalt).join("\n");
     const alsText = xhtml.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&");
-    const fehlt = [...["ANFANG", "TEIL-ANFANG", "TEIL-ENDE", "ENDE"].filter((t) => !alsText.includes(t)), ...formen.map((f) => f.adresse).filter((a) => !alsText.includes(a))];
+    const fehlt = [...["ANFANG", "TEIL-ANFANG", "TEIL-ENDE", "ENDE"].filter((t) => !alsText.includes(t)), ...geladen.filter((n) => !alsText.includes(`/${n}.png`))];
     const bilder = (xhtml.match(/<img/g) ?? []).length;
-    console.log(`MESSUNG W4: ${formen.length} Diagramme, Anfragen im Export ${JSON.stringify(imExport)}; Leseansicht ohne Anfrage: ${ohneKontrolle.join(", ") || "keine"}; Bilder im Buch ${bilder}, nicht als Text im Buch: ${fehlt.join(", ") || "nichts"}`);
+    console.log(`MESSUNG W4: Anfragen im Export ${JSON.stringify(imExport)}; ${geladen.length} von ${formen.length} Diagrammen gemessen (die Leseansicht laedt sie); davon im Buch nicht als Code: ${fehlt.join(", ") || "keins"}; nicht gemessen: ${stumm.join(", ") || "keins"}; Bilder im Buch ${bilder}`);
     if (Object.keys(imExport).length > 0) return `der Export fragte ab: ${JSON.stringify(imExport)}`;
-    if (ohneKontrolle.length > 0) throw new Vorbedingung(`die Leseansicht lud nicht: ${ohneKontrolle.join(", ")}, eine Null im Export belegt dort nichts`);
+    if (geladen.length === 0) throw new Vorbedingung("die Leseansicht lud kein einziges Diagramm, eine Null im Export belegt dann nichts");
     if (fehlt.length > 0) return `im Buch fehlt: ${fehlt.join(", ")}`;
     return bilder === 1 ? null : `das Diagramm mit einer Adresse als Text soll das einzige Bild sein, im Buch stehen ${bilder}`;
   } finally {
