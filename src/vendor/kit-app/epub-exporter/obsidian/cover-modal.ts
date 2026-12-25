@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.170.0, src/apps/epub-exporter/obsidian/cover-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-import { App, Modal, Setting } from "obsidian";
+// vendored from obsidian-kit@0.171.0, src/apps/epub-exporter/obsidian/cover-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { App, Modal, Notice, Setting } from "obsidian";
 import {
   coverSizeOptions,
   defaultCoverSize,
@@ -38,6 +38,7 @@ export class CoverModal extends Modal {
   private size: CoverSize;
   private status: StatusParts | null = null;
   private generateBtn: HTMLButtonElement | null = null;
+  private closed = false;
 
   constructor(
     app: App,
@@ -119,8 +120,9 @@ export class CoverModal extends Modal {
     this.setStatus("checking", t("modal.cover.generating", shown));
   }
 
-  /** Puts the modal back into a usable state after a failed run. */
+  /** Puts the modal back into a usable state after a failed run. A drawing can outlast the dialog: once it is closed, the reason appears as a notice. */
   reportFailure(message: string): void {
+    if (this.closed) { new Notice(message); return; }
     this.setStatus("error", message);
     this.generateBtn?.removeAttribute("disabled");
   }
@@ -130,6 +132,7 @@ export class CoverModal extends Modal {
   }
 
   onClose(): void {
+    this.closed = true;
     this.contentEl.empty();
   }
 }

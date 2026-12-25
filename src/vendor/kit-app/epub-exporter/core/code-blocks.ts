@@ -1,11 +1,11 @@
-// vendored from obsidian-kit@0.170.0, src/apps/epub-exporter/core/code-blocks.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-import { codePlaceholder as kitPlaceholder, extractCodeBlocks as kitExtract, parseCodePlaceholder as kitParse, type ExtractedCode } from "../../../kit/pdf/code-blocks";
+// vendored from obsidian-kit@0.171.0, src/apps/epub-exporter/core/code-blocks.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { codePlaceholder as kitPlaceholder, extractCodeBlocks as kitExtract, parseCodePlaceholder as kitParse, type CodeSpan, type ExtractedCode } from "../../../kit/pdf/code-blocks";
 import { escapeHtmlAttr, escapeHtmlText } from "../../../kit/html-escape";
 
 export type { ExtractedCode };
 
 // Fenced blocks leave the Markdown through the kit (`pure/pdf/code-blocks`) before it is rendered; this file names the placeholder and puts the blocks back into the XHTML.
-const PREFIX = "EPUBEXPORTERCODE";
+export const PREFIX = "EPUBEXPORTERCODE";
 
 export function codePlaceholder(i: number): string {
   return kitPlaceholder(PREFIX, i);
@@ -16,8 +16,8 @@ export function parseCodePlaceholder(text: string): number | null {
   return kitParse(text, PREFIX);
 }
 
-export function extractCodeBlocks(md: string): { markdown: string; codes: ExtractedCode[] } {
-  return kitExtract(md, PREFIX);
+export function extractCodeBlocks(md: string, leave?: ReadonlySet<number>): { markdown: string; codes: ExtractedCode[]; spans: CodeSpan[] } {
+  return kitExtract(md, PREFIX, leave);
 }
 
 // dom-to-xhtml strips all attributes from <p> (no whitelist entry), so a lone placeholder

@@ -1,12 +1,13 @@
-// vendored from obsidian-kit@0.170.0, src/apps/epub-exporter/obsidian/deps.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/epub-exporter/obsidian/deps.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, TFile, TFolder } from "obsidian";
 import { withRenderedNote, type RenderNoteOptions } from "../../../kit-obsidian/render-note";
-import { AssemblerDeps, ImageSource, NoteData } from "./book-assembler";
+import { AssemblerDeps, ImageSource, NoteData, type RenderedNote } from "./book-assembler";
 import { resolveLinkTarget } from "../../../kit-obsidian/resolve-link";
 import { dataUrlToBytes } from "../../../kit/data-url";
 import { freezeRenderedDom, type ExportFreezePorts } from "../../../kit/export-freeze";
 import { mermaidLoadsRemote, takeParkedAddress } from "../../../kit-obsidian/render-remote-block";
-import { extractCodeBlocks, parseCodePlaceholder, type ExtractedCode } from "../core/code-blocks";
+import { extractCodeBlocks, parseCodePlaceholder, PREFIX, type ExtractedCode } from "../core/code-blocks";
+import { codeLinesToLeave, drawWithCode, settlePlaceholders, type Drawn } from "../../../kit/pdf/code-blocks";
 import { mermaidPng } from "./mermaid-png";
 import { stripFrontmatter } from "../core/frontmatter";
 
@@ -83,24 +84,31 @@ export function createAssemblerDeps(
   app: App, renderOverrides: RenderOverrides = {}, freezePorts: ExportFreezePorts = FREEZE_PORTS, diagram: DiagramPort = mermaidPng,
 ): AssemblerDeps {
   return {
-    async renderMarkdown(markdown, sourcePath, use) {
-      // Pull fenced code out BEFORE rendering (other plugins' post-processors would
-      // replace the <pre> with unrecoverable widget DOM); re-injected after dom-to-xhtml.
-      const { markdown: stripped, codes } = extractCodeBlocks(markdown);
-      // Mermaid is the exception: it goes into the book as a picture.
-      const pictures = await drawDiagrams(codes, diagram);
-      // Kit renderer: host attached to the document (Mermaid and callout icons draw), deadline, settle rule,
-      // and a wait for the metadata cache of section embeds (`![[X#Heading]]` right after X was created or changed).
-      return withRenderedNote({ app, markdown: stripped, sourcePath, remote: "block", ...renderOverrides }, ({ root, findings }) => {
-        const remotePictures = linkRemotePictures(root);
-        // Freeze for a static page: a canvas becomes a picture, controls fall, note embeds become blocks the reader accepts.
-        const frozen = freezeRenderedDom(root, freezePorts);
-        const dropped = frozen.findings.filter((f) => f.kind === "canvas-failed").map(() => "canvas");
-        for (const picture of pictures.values()) if (picture === null) dropped.push("mermaid");
-        for (let i = 0; i < remotePictures; i++) dropped.push("image");
-        placeDiagrams(root, pictures, freezePorts);
-        return use({ root, codes, findings, dropped });
-      });
+    renderMarkdown<T>(markdown: string, sourcePath: string, use: (rendered: RenderedNote) => Promise<T>): Promise<T> {
+      const draw = async (leave: ReadonlySet<number>, last: boolean): Promise<Drawn<T>> => {
+        // Pull fenced code out BEFORE rendering (other plugins' post-processors would
+        // replace the <pre> with unrecoverable widget DOM); re-injected after dom-to-xhtml.
+        // The last attempt takes nothing out: better a block another plugin drew than a missing part of the note.
+        const { markdown: stripped, codes, spans } = last ? { markdown, codes: [], spans: [] } : extractCodeBlocks(markdown, leave);
+        // Mermaid is the exception: it goes into the book as a picture.
+        const pictures = await drawDiagrams(codes, diagram);
+        // Kit renderer: host attached to the document (Mermaid and callout icons draw), deadline, settle rule,
+        // and a wait for the metadata cache of section embeds (`![[X#Heading]]` right after X was created or changed).
+        return withRenderedNote({ app, markdown: stripped, sourcePath, remote: "block", ...renderOverrides }, async ({ root, findings }): Promise<Drawn<T>> => {
+          const missing = codeLinesToLeave(spans, settlePlaceholders(root, PREFIX));
+          // An unfinished tree says nothing about a missing placeholder.
+          if (missing.length > 0 && !findings.some((f) => f.kind === "render-timeout" || f.kind === "window-hidden")) return { leave: missing };
+          const remotePictures = linkRemotePictures(root);
+          // Freeze for a static page: a canvas becomes a picture, controls fall, note embeds become blocks the reader accepts.
+          const frozen = freezeRenderedDom(root, freezePorts);
+          const dropped = frozen.findings.filter((f) => f.kind === "canvas-failed").map(() => "canvas");
+          for (const picture of pictures.values()) if (picture === null) dropped.push("mermaid");
+          for (let i = 0; i < remotePictures; i++) dropped.push("image");
+          placeDiagrams(root, pictures, freezePorts);
+          return { done: await use({ root, codes, findings, dropped }) };
+        });
+      };
+      return drawWithCode(draw);
     },
 
     async readNote(path) {

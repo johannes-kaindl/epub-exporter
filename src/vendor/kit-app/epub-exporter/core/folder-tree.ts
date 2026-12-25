@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.170.0, src/apps/epub-exporter/core/folder-tree.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/epub-exporter/core/folder-tree.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { firstHeadingText } from "../../../kit/heading-title";
 import { buildFolderTree, pageTitle, type FolderTreeNode } from "../../../kit/folder-tree";
 import { buildFmIndex, getField } from "../../../kit/frontmatter-field";

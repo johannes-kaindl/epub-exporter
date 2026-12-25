@@ -1,9 +1,12 @@
-// vendored from obsidian-kit@0.170.0, src/apps/epub-exporter/obsidian/folder-order.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/epub-exporter/obsidian/folder-order.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The writers of the folder mode: order into the notes' front matter (button and board), and the `.base` file over them.
 // Every number is worked out from the text on disk, not from the metadata cache, which lags behind a write.
 import { getFrontMatterInfo, parseYaml, type App, type TFile } from "obsidian";
 import { patchFrontmatter, type FrontmatterPatchResult } from "../../../kit/frontmatter-patch";
 import { createExclusive, reservePath } from "../../../kit-obsidian/path-reservation";
+import { editNote } from "../../../kit-obsidian/edit-note";
+import { readUtf8 } from "../../../kit-obsidian/read-utf8";
+import { noteNotUtf8Text } from "../../../kit-obsidian/write-ports";
 import { normFieldKey } from "../../../kit/frontmatter-field";
 import { errorMessage } from "../../../kit/error-message";
 import { bookBaseText, orderPatches, type BaseNames, type NoteOrderPatch } from "../core/book-order";
@@ -86,7 +89,10 @@ export async function applyPatches(app: App, patches: readonly NoteOrderPatch[])
     const file = app.vault.getFileByPath(patch.path);
     if (!file) { fail(patch.path, "not a file"); continue; }
     try {
-      const tried = patchText(await app.vault.read(file), patch);
+      const text = await readUtf8(app, file);
+      // `editNote` would refuse this note later, when the notes before it have been written.
+      if (text === null) { fail(patch.path, noteNotUtf8Text(patch.path)); continue; }
+      const tried = patchText(text, patch);
       if (tried.ok) ready.push({ file, patch });
       else fail(patch.path, tried.reason);
     } catch (e) {
@@ -99,11 +105,9 @@ export async function applyPatches(app: App, patches: readonly NoteOrderPatch[])
   for (const { file, patch } of ready) {
     const done: { result?: ReturnType<typeof patchText> } = {};
     try {
-      await app.vault.process(file, (raw) => {
-        // `vault.process` passes the BOM on, `vault.read` does not: the patch must see what the dry run saw.
-        const text = raw.replace(/^\uFEFF/, "");
+      await editNote(app, file, (text) => {
         done.result = patchText(text, patch);
-        return done.result.ok && done.result.changed ? raw.slice(0, raw.length - text.length) + done.result.content : raw;
+        return done.result.ok && done.result.changed ? done.result.content : null;
       });
     } catch (e) {
       fail(patch.path, errorMessage(e));

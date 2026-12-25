@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.170.0, src/apps/epub-exporter/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/epub-exporter/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, TFile, TFolder, Menu, WorkspaceLeaf, type App, type Plugin } from "obsidian";
 import { EXPORT_PROGRESS_STRINGS_DE, EXPORT_PROGRESS_STRINGS_EN, isExportCancelled, startExportProgress, type ExportProgress } from "../../../kit-obsidian/export-progress";
 import { readObsidianLanguage } from "../../../kit-obsidian/plugin-language";
@@ -26,6 +26,8 @@ import { ShareFailedError } from "./output";
 import { createImportPort, folderMdBasenames, executeImport, type ImportResult } from "./import";
 import { openNote } from "../../../kit-obsidian/open-note";
 import { addOpenSidebarCommand, openSidebarView } from "../../../kit-obsidian/sidebar-view";
+import { editNote } from "../../../kit-obsidian/edit-note";
+import { errorMessage } from "../../../kit/error-message";
 import { buildImportPlan } from "../core/import-plan";
 import { ConsolidateModal } from "./consolidate-modal";
 import { CoverModal } from "./cover-modal";
@@ -231,11 +233,11 @@ export class EpubExporterApp {
       else if (res.refused) new Notice(t("notice.orderRefused", res.failed.length, res.failed[0] ?? ""));
       else {
         new Notice(t("notice.orderWritten", res.written, res.unchanged));
-        if (res.failed.length > 0) new Notice(t("notice.orderFailed", res.failed.length));
+        if (res.failed.length > 0) new Notice(t("notice.orderFailed", res.failed.length, res.failed[0] ?? ""));
       }
     } catch (e) {
       console.error("EPUB Exporter: writing the order failed", e);
-      new Notice(t("notice.orderFailed", 1));
+      new Notice(t("notice.reorderFailed", errorMessage(e)));
     }
     await this.refreshHub();
   }
@@ -371,7 +373,7 @@ export class EpubExporterApp {
       new Notice(t(result.changed ? "notice.fmAdded" : "notice.fmUnchanged"));
     } catch (e) {
       console.error("EPUB Exporter: frontmatter insert failed", e);
-      new Notice(t("notice.fmFailed"));
+      new Notice(t("notice.fmFailedWhy", errorMessage(e)));
     }
   }
 
@@ -422,6 +424,9 @@ export class EpubExporterApp {
     ).open();
   }
 
+  /** A cover whose link did not reach the note. The next try with the same wish only adds the link. */
+  private unlinkedCover: { file: TFile; prompt: string; width: number; height: number; imagePath: string } | null = null;
+
   private async runCoverGeneration(
     file: TFile,
     api: NonNullable<ReturnType<typeof readImageGenerationApi>>,
@@ -431,10 +436,14 @@ export class EpubExporterApp {
     offered: string
   ): Promise<void> {
     const port = createCoverPort(this.app);
+    const wish = { file, prompt: choice.prompt, width: choice.size.width, height: choice.size.height };
+    const left = this.unlinkedCover;
+    const again = left !== null && left.file === file && left.prompt === wish.prompt && left.width === wish.width && left.height === wish.height;
     let result;
     try {
       result = await generateCoverFor(port, api, {
-        notePath: file.path,
+        note: file,
+        ...(again ? { made: left.imagePath } : {}),
         prompt: choice.prompt,
         width: choice.size.width,
         height: choice.size.height,
@@ -442,27 +451,41 @@ export class EpubExporterApp {
       });
     } catch (e) {
       console.error("EPUB Exporter: cover generation threw", e);
-      modal.reportFailure(t("notice.cover.failed"));
+      modal.reportFailure(t("notice.cover.failedWhy", errorMessage(e)));
       return;
     }
 
     if (!result.ok) {
       if (result.message) console.error("EPUB Exporter: cover generation failed", result.message);
+      if (result.reason === "not-linked") {
+        this.unlinkedCover = { ...wish, imagePath: result.imagePath };
+        modal.reportFailure(t("notice.cover.notLinked", result.imagePath, result.message));
+        return;
+      }
       // Reported IN the modal rather than as a Notice: the user is still standing
       // in front of it with a prompt they may want to adjust and retry.
       modal.reportFailure(this.coverFailureNotice(result.reason));
       return;
     }
 
+    if (this.unlinkedCover?.file === file) this.unlinkedCover = null;
+
     // Only now, and only if the user actually changed it: storing a prompt that
     // was generated from the title would put a machine's phrasing into the note
     // and make the next run reuse it instead of re-deriving it.
+    let promptLost = "";
     if (choice.prompt.trim() !== offered.trim()) {
-      await port.updateFrontmatter(file.path, (block) => setCoverPrompt(block, choice.prompt));
+      try {
+        await port.updateFrontmatter(file.path, (block) => setCoverPrompt(block, choice.prompt));
+      } catch (e) {
+        // The cover itself is in the note: closing is right, only the remembered text is missing.
+        console.error("EPUB Exporter: storing the cover prompt failed", e);
+        promptLost = errorMessage(e);
+      }
     }
 
     modal.close();
-    new Notice(t("notice.cover.done", result.imagePath));
+    new Notice(promptLost === "" ? t("notice.cover.done", result.imagePath) : t("notice.cover.promptLost", result.imagePath, promptLost));
   }
 
   private async consolidateBook(file: TFile): Promise<void> {
@@ -568,8 +591,8 @@ export class EpubExporterApp {
   }
 
   // Write the new chapter order straight into the book note's embed spine.
-  // Atomic via vault.process: the note is typically open in the editor while the
-  // user drags, so read-then-write would risk clobbering an edit made in between.
+  // Through `editNote`: the note is typically open in the editor while the user
+  // drags, and the change has to land in that editor, not only in the file.
   private async reorderChapters(from: number, to: number, expectedCount: number): Promise<void> {
     const file = resolveTargetFile(this.app);
     if (!file) { new Notice(t("notice.noActiveNote")); return; }
@@ -585,8 +608,8 @@ export class EpubExporterApp {
 
     let conflict = false;
     try {
-      await this.app.vault.process(file, (data) => {
-        // Reset on every invocation: vault.process retries the callback on a
+      await editNote(this.app, file, (data) => {
+        // Reset on every invocation: editNote may run the callback again after a
         // concurrent write, and the flag must describe only the final attempt —
         // not a stale conflict from an earlier retry that then succeeded.
         conflict = false;
@@ -596,11 +619,11 @@ export class EpubExporterApp {
         const res = reorderSpine(body, from, to, expectedCount);
         if (res.ok) return head + res.body;
         if (res.reason === "conflict") conflict = true;
-        return data; // noop and out-of-range leave the file untouched
+        return null; // noop and out-of-range leave the file untouched
       });
     } catch (e) {
       console.error("EPUB Exporter: chapter reorder failed", e);
-      new Notice(t("notice.reorderFailed"));
+      new Notice(t("notice.reorderFailed", errorMessage(e)));
       return;
     }
     if (conflict) new Notice(t("notice.reorderConflict"));

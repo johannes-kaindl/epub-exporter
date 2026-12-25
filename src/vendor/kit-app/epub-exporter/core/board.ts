@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.170.0, src/apps/epub-exporter/core/board.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/epub-exporter/core/board.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The kanban view over the book: one column per folder of the book, a card per page; a drag changes the order and the chapter.
 import { buildBookTree, flattenPages, type BookNode, type BookTree, type FolderBookOptions, type FolderFileInput } from "./folder-tree";
 import { orderPatches, type NoteOrderPatch } from "./book-order";

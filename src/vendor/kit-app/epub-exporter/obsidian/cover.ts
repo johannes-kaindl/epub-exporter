@@ -1,7 +1,10 @@
-// vendored from obsidian-kit@0.170.0, src/apps/epub-exporter/obsidian/cover.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/epub-exporter/obsidian/cover.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { createExclusive } from "../../../kit-obsidian/path-reservation";
+import { editNote } from "../../../kit-obsidian/edit-note";
 import { App, base64ToArrayBuffer, normalizePath } from "obsidian";
+import { t } from "../../../kit/i18n";
 import { setCoverPath } from "../core/frontmatter";
+import { errorMessage } from "../../../kit/error-message";
 import { detectEol } from "../../../kit/text-window";
 import { splitFrontmatter } from "../../../kit/frontmatter";
 import { firstFreeName } from "../../../kit/filename-policy";
@@ -20,7 +23,10 @@ export interface CoverPort {
 }
 
 export interface CoverInput {
-  notePath: string;
+  /** Read again after the drawing: the note may have been renamed meanwhile. */
+  note: { readonly path: string };
+  /** An image from an earlier try that only lacks its link; if it is still there, nothing is drawn. */
+  made?: string;
   prompt: string;
   width: number;
   height: number;
@@ -28,7 +34,9 @@ export interface CoverInput {
 }
 
 export type CoverResult =
-  | { ok: true; imagePath: string; seed: number }
+  | { ok: true; imagePath: string }
+  /** The image is in the vault, the note does not point at it. */
+  | { ok: false; reason: "not-linked"; imagePath: string; message: string }
   | { ok: false; reason: Extract<ImageApiResult, { ok: false }>["reason"]; message?: string };
 
 /** `Books/Salt Marsh.md` → `Books/Salt Marsh cover.png`, dodging existing files. */
@@ -54,6 +62,24 @@ export async function generateCoverFor(
   api: ImageGenerationApi,
   input: CoverInput
 ): Promise<CoverResult> {
+  const imagePath = input.made !== undefined && port.exists(input.made) ? input.made : await drawCover(port, api, input);
+  if (typeof imagePath !== "string") return imagePath;
+  // `setCoverPath` hands the head back unchanged when it cannot write the field (a value over several lines).
+  let linked = false;
+  try {
+    await port.updateFrontmatter(input.note.path, (fm) => {
+      const next = setCoverPath(fm, imagePath);
+      linked = next !== fm || fm.includes(imagePath);
+      return next;
+    });
+  } catch (e) {
+    return { ok: false, reason: "not-linked", imagePath, message: errorMessage(e) };
+  }
+  return linked ? { ok: true, imagePath } : { ok: false, reason: "not-linked", imagePath, message: t("notice.cover.fieldForm") };
+}
+
+/** Draws the cover and stores it beside the note; the path, or why there is none. */
+async function drawCover(port: CoverPort, api: ImageGenerationApi, input: CoverInput): Promise<string | Extract<CoverResult, { ok: false }>> {
   const state = await ensureImageGenerationReady(api);
   if (!state.ready) return { ok: false, reason: state.reason ?? "failed" };
 
@@ -67,11 +93,9 @@ export async function generateCoverFor(
     return { ok: false, reason: result.reason, message: "message" in result ? result.message : undefined };
   }
 
-  const imagePath = freeCoverPath(port, input.notePath);
+  const imagePath = freeCoverPath(port, input.note.path);
   await port.writeBinary(imagePath, result.image.base64);
-  await port.updateFrontmatter(input.notePath, (fm) => setCoverPath(fm, imagePath));
-
-  return { ok: true, imagePath, seed: result.image.params.seed };
+  return imagePath;
 }
 
 /**
@@ -81,9 +105,10 @@ export async function generateCoverFor(
  * Obsidian: `base64ToArrayBuffer` is an Obsidian export, and the provider hands
  * out base64 precisely so it can cross a plugin boundary as a plain string.
  *
- * `updateFrontmatter` goes through `vault.process`, not read-then-modify: the
- * panel writes to the same note when chapters are reordered, and process is the
- * atomic read-modify-write the rest of this plugin already uses for that reason.
+ * `updateFrontmatter` goes through `editNote`, like every other write of this
+ * plugin into a note: the book note is usually open, and Obsidian's next save
+ * would put the old text over a change made behind the editor's back. It throws,
+ * naming the note, when the change does not reach the disk.
  */
 export function createCoverPort(app: App): CoverPort {
   return {
@@ -96,13 +121,11 @@ export function createCoverPort(app: App): CoverPort {
       if (!(await createExclusive(app, path, base64ToArrayBuffer(base64)))) throw new Error(`${path} already exists`);
     },
     async updateFrontmatter(notePath, fn) {
-      const file = app.vault.getFileByPath(normalizePath(notePath));
-      if (!file) return;
-      await app.vault.process(file, (content) => {
+      await editNote(app, normalizePath(notePath), (content) => {
         const { head, body } = splitFrontmatter(content);
         // A note without frontmatter is not a book note and cannot reach this
         // flow — but if it ever did, inventing a block here would be a surprise.
-        if (!head) return content;
+        if (!head) return null;
         // The seam takes the line ending of the note: a hard-coded "\n" would leave one LF between a CRLF block and a CRLF body.
         const eol = detectEol(head);
         return fn(head.trimEnd()) + eol + body;

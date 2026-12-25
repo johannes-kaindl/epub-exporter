@@ -1,9 +1,10 @@
-// vendored from obsidian-kit@0.170.0, src/apps/epub-exporter/obsidian/consolidate.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/epub-exporter/obsidian/consolidate.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, TFile, TFolder, normalizePath } from "obsidian";
 import { ensureDir } from "../../../kit/ensure-dir";
 import { errorMessage } from "../../../kit/error-message";
 import { vaultDirStore } from "../../../kit-obsidian/vault-folder";
 import { createExclusive } from "../../../kit-obsidian/path-reservation";
+import { editNote } from "../../../kit-obsidian/edit-note";
 import {
   buildConsolidatePlan, consolidatedBookBody, proseLinkTargets,
   ConsolidatePlan, ChapterMode, ConsolidateInput, AssetMode, ResolvedImageRef, ProseLink,
@@ -16,7 +17,7 @@ import { detectEol } from "../../../kit/text-window";
 
 export interface ConsolidatePort {
   createFolder(path: string): Promise<void>;
-  /** Read-modify-write in one step (`vault.process`): `fn` gets the text as it is at the moment of writing and must be pure. */
+  /** Read-modify-write in one step (kit `editNote`): `fn` gets the text as it is at the moment of writing, without a BOM, and must be pure. */
   process(path: string, fn: (content: string) => string): Promise<void>;
   copyFile(sourcePath: string, targetPath: string): Promise<void>;
   moveFile(sourcePath: string, targetPath: string): Promise<void>;
@@ -95,9 +96,7 @@ export async function executeConsolidatePlan(
       await port.moveFile(ctx.bookNoteSourcePath, target);
       // The renames made Obsidian update links in this note (frontmatter, Markdown links): build on what is there at the moment of
       // writing, not on the text read before the move.
-      await port.process(target, (raw) => {
-        // `vault.process` gives the BOM along (`vault.read` does not); with it no frontmatter block would be seen.
-        const current = raw.replace(/^\uFEFF/, "");
+      await port.process(target, (current) => {
         const now = stripFrontmatter(current);
         return render(current.slice(0, current.length - now.length).trimEnd(), now);
       });
@@ -118,7 +117,7 @@ export function createConsolidatePort(app: App): ConsolidatePort {
     async process(path, fn) {
       const f = app.vault.getFileByPath(path);
       if (!f) throw new Error(`${path} is gone`);
-      await app.vault.process(f, fn);
+      await editNote(app, f, fn);
     },
     async copyFile(sourcePath, targetPath) {
       const f = app.vault.getFileByPath(sourcePath);

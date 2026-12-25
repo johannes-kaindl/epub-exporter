@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.170.0, src/apps/epub-exporter/core/spine-parser.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/epub-exporter/core/spine-parser.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { parseLinkTarget } from "../../../kit/link-target";
 import { compareCodePoints, compareOrderedNames } from "../../../kit/name-order";
 

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.170.0, src/apps/epub-exporter/core/consolidate-plan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/epub-exporter/core/consolidate-plan.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { sanitizeBase } from "./output-path";
 import { baseName } from "../../../kit/rel-path";
 import { foldCase } from "../../../kit/fold-case";
@@ -161,10 +161,19 @@ export function consolidatedBookBody(
       if (name !== undefined && line !== undefined) lines[m.line] = line.slice(0, m.at) + name + line.slice(m.at + m.length);
     }
   }
+  const targets = (text: string): string[] => text.split(/\r?\n/).flatMap((l) => matchEmbedLine(l) ?? []);
+  const old = targets(rewrite.body);
+  const current = targets(now);
+  const newName = (i: number): string => baseName(rewrite.linkNames[rewrite.lineSources[i] ?? ""] ?? "");
+  // The place of a line tells its chapter only while each line still names the chapter it named before, or that chapter's new file. Once a
+  // line was added, removed or moved, the old spelling tells it; a line spelled any other way is new, or Obsidian has renamed it already.
+  const inPlace = old.length === current.length && current.every((target, i) => target === old[i] || withoutMd(baseName(target)) === newName(i));
+  const byTarget = new Map(old.map((target, i) => [target, rewrite.lineSources[i]]));
   let chapter = 0;
   const out = lines.map((line) => {
-    if (matchEmbedLine(line) === null) return line;
-    const source = rewrite.lineSources[chapter++];
+    const named = matchEmbedLine(line);
+    if (named === null) return line;
+    const source = inPlace ? rewrite.lineSources[chapter++] : byTarget.get(named);
     if (!source) return line;
     const target = opts.failed.has(source) ? withoutMd(source) : rewrite.linkNames[source];
     return target === undefined ? line : line.replace(EMBED_PATH, () => `![[${target}`);

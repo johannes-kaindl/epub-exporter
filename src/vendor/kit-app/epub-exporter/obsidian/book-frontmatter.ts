@@ -1,6 +1,7 @@
-// vendored from obsidian-kit@0.170.0, src/apps/epub-exporter/obsidian/book-frontmatter.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/epub-exporter/obsidian/book-frontmatter.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App, TFile } from "obsidian";
 import { BOOK_FRONTMATTER_TEMPLATE } from "../core/frontmatter";
+import { editNote } from "../../../kit-obsidian/edit-note";
 import type { FmValue } from "../../../kit/frontmatter";
 import { patchFrontmatter, type FmLiteral, type FrontmatterPatchResult } from "../../../kit/frontmatter-patch";
 
@@ -40,13 +41,14 @@ export async function previewBookFrontmatter(app: App, file: TFile): Promise<Ins
  * Works on the note's text and not through `processFrontMatter`, which re-serialises the whole block: it turns `foo: [a, b]` into a block
  * list and drops comments (measured 2026-10-25 on plugin 0.7.0). Here the note's own lines stay byte for byte, and the line ending of the
  * note is kept. A block the kit cannot read (a fence that never closes) is left as it is and reported, never rewritten.
+ * An open note is changed in its editor (`editNote`); when the change does not reach the disk, this throws and names the note.
  */
 export async function insertBookFrontmatter(app: App, file: TFile): Promise<InsertFrontmatterResult> {
   let result: InsertFrontmatterResult = { ok: true, changed: false };
-  await app.vault.process(file, (text) => {
+  await editNote(app, file, (text) => {
     const patched = patchBookFrontmatter(text);
     result = outcomeOf(patched);
-    return patched.ok ? patched.content : text;
+    return patched.ok && patched.changed ? patched.content : null;
   });
   return result;
 }

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.170.0, src/apps/epub-exporter/obsidian/book-assembler.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.0, src/apps/epub-exporter/obsidian/book-assembler.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { noteName } from "../../../kit/rel-path";
 import { Book, Chapter, ImageAsset, TocEntry } from "../core/model";
 import { parseBookMetadata, isBookNote, chapterTitleOf } from "../core/frontmatter";
