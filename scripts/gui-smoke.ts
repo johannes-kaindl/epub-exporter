@@ -98,7 +98,7 @@ let PORT = 0;
 
 /** Soll-Liste (Nenner der Bilanz). C0 und C1 rahmen die Pruefpunkte (Rest-Stub / Aufraeumprotokoll). */
 const PUNKTE = [
-  "C0", "S1", "S2", "S3", "S6", "S4", "S5", "X1", "R1", "R2", "R3", "E1", "E2", "E3", "T1", "T2", "T3", "F1", "O1", "O2", "O3", "O4", "O5", "A1", "K1", "N1", "W1", "W2", "TH1", "TH2", "TH3", "TH5", "TH4", "C1",
+  "C0", "S1", "S2", "S3", "S6", "S4", "S5", "X1", "R1", "R2", "R3", "E1", "E2", "E3", "T1", "T2", "T3", "F1", "O1", "O2", "O3", "O4", "O5", "A1", "K1", "N1", "W1", "W2", "W4", "TH1", "TH2", "TH3", "TH5", "TH4", "C1",
 ] as const;
 type PunktId = (typeof PUNKTE)[number];
 
@@ -965,6 +965,64 @@ async function pruefeNetzbild(cdp: Cdp): Promise<string | null> {
   } finally {
     await server.close();
     await inDenPapierkorb(cdp, [NETZ_EPUB, NETZ_NOTIZ, NETZ_TEIL]);
+  }
+}
+
+/** Diagramme, die beim Zeichnen etwas laden: Name und Markdown zu einer Adresse. */
+const DIAGRAMM_FORMEN: readonly (readonly [string, (adresse: string) => string])[] = [
+  ["bild", (adresse) => `\`\`\`mermaid\nflowchart TD\n  A@{ img: "${adresse}", w: 60, h: 60 }\n  A --> B\n\`\`\``],
+];
+const DIAGRAMM_NOTIZ = `${SMOKE_DIR}/Diagramme.md`;
+const DIAGRAMM_TEIL = `${SMOKE_DIR}/Diagramme Teil.md`;
+const DIAGRAMM_EPUB = `${SMOKE_DIR}/Diagramme.epub`;
+
+/** W4: Ein Diagramm laedt schon beim Zeichnen. Jede Form steht einmal in der Notiz und einmal in einer eingebetteten Notiz, jede mit eigener Adresse; ein Diagramm, das eine Adresse nur als Text nennt, bleibt ein Bild. */
+async function pruefeDiagramme(cdp: Cdp): Promise<string | null> {
+  const server = await zaehlserver();
+  try {
+    await inDenPapierkorb(cdp, [DIAGRAMM_EPUB]);
+    const direkt = DIAGRAMM_FORMEN.map(([name, bau]) => ({ adresse: `/direkt-${name}.png`, text: bau(`${server.url}/direkt-${name}.png`) }));
+    const teil = DIAGRAMM_FORMEN.map(([name, bau]) => ({ adresse: `/teil-${name}.png`, text: bau(`${server.url}/teil-${name}.png`) }));
+    const formen = [...direkt, ...teil];
+    await schreibeDatei(cdp, DIAGRAMM_TEIL, `TEIL-ANFANG\n\n${teil.map((f) => f.text).join("\n\n")}\n\nTEIL-ENDE\n`);
+    await schreibeDatei(cdp, DIAGRAMM_NOTIZ, `# Diagramme\n\nANFANG\n\n\`\`\`mermaid\nflowchart TD\n  H["siehe ${server.url}/nur-text.png"] --> I\n\`\`\`\n\n${direkt.map((f) => f.text).join("\n\n")}\n\n![[Diagramme Teil]]\n\nENDE\n`);
+    const quelltext = await cdp.evaluate<boolean>(`
+      await new Promise((r) => setTimeout(r, 800));
+      let leaf = app.workspace.getMostRecentLeaf(app.workspace.rootSplit);
+      if (!leaf || !leaf.parent) leaf = app.workspace.getLeaf(true);
+      await leaf.openFile(app.vault.getAbstractFileByPath(${JSON.stringify(DIAGRAMM_NOTIZ)}), { state: { mode: "source", source: true } });
+      app.workspace.setActiveLeaf(leaf, { focus: true });
+      await new Promise((r) => setTimeout(r, 500));
+      return leaf.view.getState().source === true && leaf.view.getState().mode === "source";
+    `);
+    if (!quelltext) throw new Vorbedingung("die Notiz steht nicht im reinen Quelltext");
+    await server.ruhe();
+    server.leeren();
+
+    await cdp.evaluate(`app.commands.executeCommandById("epub-exporter:export-epub"); return true;`);
+    const buch = entpacke(await liesStabil(await warteAufDatei(cdp, DIAGRAMM_EPUB, 60_000)));
+    if (!(await server.ruhe(3000, 20_000))) throw new Vorbedingung("am Zaehlserver kam keine Ruhe");
+    const imExport = server.jeAdresse();
+    server.leeren();
+
+    // Kontrolle (derselbe Aufbau muss zaehlen koennen): die Leseansicht zeichnet dieselben Diagramme und laedt jede Adresse.
+    if (!(await openExisting(cdp, DIAGRAMM_NOTIZ, "preview"))) throw new Vorbedingung(`${DIAGRAMM_NOTIZ} liess sich nicht in der Leseansicht oeffnen`);
+    const stumm = (): string[] => formen.map((f) => f.adresse).filter((a) => server.anzahl(a) === 0);
+    for (let i = 0; i < 80 && stumm().length > 0; i++) await new Promise((r) => setTimeout(r, 250));
+    const ohneKontrolle = stumm();
+
+    const xhtml = [...buch].filter(([pfad]) => /chapter[^/]*\.xhtml$/.test(pfad)).map(([, inhalt]) => inhalt).join("\n");
+    const alsText = xhtml.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&");
+    const fehlt = [...["ANFANG", "TEIL-ANFANG", "TEIL-ENDE", "ENDE"].filter((t) => !alsText.includes(t)), ...formen.map((f) => f.adresse).filter((a) => !alsText.includes(a))];
+    const bilder = (xhtml.match(/<img/g) ?? []).length;
+    console.log(`MESSUNG W4: ${formen.length} Diagramme, Anfragen im Export ${JSON.stringify(imExport)}; Leseansicht ohne Anfrage: ${ohneKontrolle.join(", ") || "keine"}; Bilder im Buch ${bilder}, nicht als Text im Buch: ${fehlt.join(", ") || "nichts"}`);
+    if (Object.keys(imExport).length > 0) return `der Export fragte ab: ${JSON.stringify(imExport)}`;
+    if (ohneKontrolle.length > 0) throw new Vorbedingung(`die Leseansicht lud nicht: ${ohneKontrolle.join(", ")}, eine Null im Export belegt dort nichts`);
+    if (fehlt.length > 0) return `im Buch fehlt: ${fehlt.join(", ")}`;
+    return bilder === 1 ? null : `das Diagramm mit einer Adresse als Text soll das einzige Bild sein, im Buch stehen ${bilder}`;
+  } finally {
+    await server.close();
+    await inDenPapierkorb(cdp, [DIAGRAMM_EPUB, DIAGRAMM_NOTIZ, DIAGRAMM_TEIL]);
   }
 }
 
@@ -1918,6 +1976,7 @@ const PRUEFPUNKTE: Pruefpunkt[] = [
   { id: "N1", was: "Notiz-Befehle bei fokussierter eigener Seitenleiste: die Notiz wird gefunden, consolidate-book bleibt verfuegbar", pruefe: pruefeBefehleBeiSeitenleiste },
   { id: "W1", was: "Netzbild (direkt und in einer eingebetteten Notiz): im Buch steht ein Link mit seinem Namen, der Export fragt die Adresse nicht ab; die Leseansicht derselben Notiz fragt sie ab (Kontrolle)", pruefe: pruefeNetzbild },
   { id: "W2", was: "Drei Backticks in Kommentar, Formel, Listenpunkt und eingeruecktem Code (sieben Formen): im Buch steht der ganze Text, kein Platzhalterwort", pruefe: pruefeZaun },
+  { id: "W4", was: "Ein Diagramm mit einem Netzbild (direkt und in einer eingebetteten Notiz) steht als Code im Buch, der Export fragt die Adresse nicht ab; ein Diagramm mit einer Adresse als Text bleibt ein Bild; die Leseansicht fragt ab (Kontrolle)", pruefe: pruefeDiagramme },
   { id: "TH1", was: "Theme-Datei per Notiz-Eigenschaft: woertliche Werte hell und dunkel in book.css, eigenes CSS dahinter", pruefe: pruefeThemeDatei },
   { id: "TH2", was: "Aktives Theme: laufende Variante aus dem Fenster in book.css, die andere gemeldet", pruefe: pruefeThemeAktiv },
   { id: "TH3", was: "Installiertes Theme nur mit woertlichen Werten, nichts Rohes oder Nachladendes; unbekanntes Theme gemeldet", pruefe: pruefeThemeInstalliert },
