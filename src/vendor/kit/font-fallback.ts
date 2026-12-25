@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.0, src/pure/font-fallback.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/pure/font-fallback.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Eine Schriftliste, die in eine eigenständige Datei geschrieben wird (HTML, EPUB), endet in einer allgemeinen Familie, damit ein Gerät ohne die Schrift nicht auf seine Standardschrift
  *  (oft eine Serifenschrift) fällt. Endet die Liste schon so, bleibt sie, wie sie ist. */
 

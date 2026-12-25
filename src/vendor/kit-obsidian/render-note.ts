@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.0, src/obsidian/render-note.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/obsidian/render-note.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // render-note.ts — eine Notiz mit Obsidians Renderer in einen DOM-Baum holen, der VOLLSTÄNDIG gezeichnet ist: Host am Dokument, Frist, Mermaid-Wartezeit, Ruhe-Regel mit fester Obergrenze, Befunde statt Würfe.
 //
 // Warum es das gibt (Welle 36, Bestellung hypertext-exporter 1): drei Exporter rendern dieselbe Sache dreimal verschieden. epub-exporter (`deps.ts`) rendert in einen LOSEN Host ohne Frist, Letterhead im Vektor-Weg ebenso;
@@ -82,8 +82,8 @@ export interface RenderedNote {
   /** Der Host: hängt am Dokument, im Sichtbereich und unsichtbar, nur bis der Rückruf endet. */
   root: HTMLElement;
   findings: RenderNoteFinding[];
-  /** Nur mit `remote: "block"`: die weggenommenen Adressen (ohne die geparkten der Medien, siehe `takeParkedAddress`), und ob die Formeln als Quelltext dastehen, weil eine davon laden könnte. */
-  remote?: { blocked: string[]; mathAsSource: boolean };
+  /** Nur mit `remote: "block"`: die weggenommenen Adressen (ohne die geparkten der Medien, siehe `takeParkedAddress`), und ob die Formeln als Quelltext dastehen, weil eine davon laden könnte. `frames`: Rahmen (`iframe`), die nicht gezeichnet sind; in der Notiz selbst steht ein Link dafür, in einer eingebetteten nichts. */
+  remote?: { blocked: string[]; mathAsSource: boolean; frames: number };
 }
 
 export interface RenderNotePorts {
@@ -224,6 +224,7 @@ export async function withRenderedNote<T>(opts: RenderNoteOptions, use: (note: R
   const comp = ports.createComponent();
   const blocked = new Set<string>();
   let mathAsSource = false;
+  let frames = 0;
   let markdown = opts.markdown;
   let stopRemote: (() => void) | null = null;
   if (opts.remote === "block") {
@@ -232,8 +233,9 @@ export async function withRenderedNote<T>(opts: RenderNoteOptions, use: (note: R
       const url = /(?:https?:)?\/\/[^\s"'()<>,]+/i.exec(ref)?.[0];
       if (url !== undefined) blocked.add(url);
     };
-    markdown = disarmCreationLoads(markdown, remember, () => { mathAsSource = true; });
-    stopRemote = watchRemote(host, remember);
+    const countFrame = (): void => { frames++; };
+    markdown = disarmCreationLoads(markdown, remember, () => { mathAsSource = true; }, countFrame);
+    stopRemote = watchRemote(host, remember, countFrame);
   }
   const stopObserving = ports.observe(host, () => { lastChange = clock.now(); });
   let lastChange = clock.now();
@@ -274,7 +276,7 @@ export async function withRenderedNote<T>(opts: RenderNoteOptions, use: (note: R
     }
     if (stopRemote === null) return await use({ root: host, findings });
     // Der Beobachter bleibt, solange der Rückruf läuft: ein Plugin zeichnet auch später noch in den Host.
-    return await use({ root: host, findings, remote: { blocked: [...blocked], mathAsSource } });
+    return await use({ root: host, findings, remote: { blocked: [...blocked], mathAsSource, frames } });
   } finally {
     stopRemote?.();
     stopObserving();

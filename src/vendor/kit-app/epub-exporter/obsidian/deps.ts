@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.0, src/apps/epub-exporter/obsidian/deps.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/epub-exporter/obsidian/deps.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, TFile, TFolder } from "obsidian";
 import { withRenderedNote, type RenderNoteOptions } from "../../../kit-obsidian/render-note";
 import { AssemblerDeps, ImageSource, NoteData, type RenderedNote } from "./book-assembler";
@@ -94,7 +94,7 @@ export function createAssemblerDeps(
         const pictures = await drawDiagrams(codes, diagram);
         // Kit renderer: host attached to the document (Mermaid and callout icons draw), deadline, settle rule,
         // and a wait for the metadata cache of section embeds (`![[X#Heading]]` right after X was created or changed).
-        return withRenderedNote({ app, markdown: stripped, sourcePath, remote: "block", ...renderOverrides }, async ({ root, findings }): Promise<Drawn<T>> => {
+        return withRenderedNote({ app, markdown: stripped, sourcePath, remote: "block", ...renderOverrides }, async ({ root, findings, remote }): Promise<Drawn<T>> => {
           const missing = codeLinesToLeave(spans, settlePlaceholders(root, PREFIX));
           // An unfinished tree says nothing about a missing placeholder.
           if (missing.length > 0 && !findings.some((f) => f.kind === "render-timeout" || f.kind === "window-hidden")) return { leave: missing };
@@ -104,6 +104,7 @@ export function createAssemblerDeps(
           const dropped = frozen.findings.filter((f) => f.kind === "canvas-failed").map(() => "canvas");
           for (const picture of pictures.values()) if (picture === null) dropped.push("mermaid");
           for (let i = 0; i < remotePictures; i++) dropped.push("image");
+          for (let i = 0; i < (remote?.frames ?? 0); i++) dropped.push("iframe");
           placeDiagrams(root, pictures, freezePorts);
           return { done: await use({ root, codes, findings, dropped }) };
         });

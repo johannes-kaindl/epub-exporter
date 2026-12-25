@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.0, src/apps/epub-exporter/obsidian/consolidate.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/apps/epub-exporter/obsidian/consolidate.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, TFile, TFolder, normalizePath } from "obsidian";
 import { ensureDir } from "../../../kit/ensure-dir";
 import { errorMessage } from "../../../kit/error-message";

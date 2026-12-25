@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.0, src/obsidian/render-remote-block.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.1, src/obsidian/render-remote-block.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // render-remote-block.ts — eine Notiz für einen Export zeichnen, ohne dass der Browser dabei eine Netz-Adresse abruft. `withRenderedNote({ …, remote: "block" })` schaltet es ein; dieses Modul trägt die Regeln.
 //
 // Warum: Gezeichnet wird am Dokument, dort lädt der Browser jede Adresse, sobald das Element steht. Gemessen 2026-12-23 (Obsidian 1.16.2, lokaler Server): 21 von 21 Adressen ohne Schutz. Ein Export über viele fremde Notizen ruft damit
@@ -7,6 +7,8 @@
 // Zwei Schichten:
 //   (1) Im TEXT wird stillgelegt, was schon beim ERZEUGEN lädt ({@link disarmCreationLoads}): jede rohe Marke mit Netz-Adresse (außer dem Ziel eines `<a>`), ein Mermaid-Block, der wirklich lädt (er wird zu `text`), Bild-Markdown auf Video-Seiten
 //       (Obsidian macht daraus sofort ein `iframe`; es wird ein Link) und Formeln mit MathJax-Befehlen, die laden können. Bei `img`, `video`, `audio` und `source` wandert nur die Adresse nach `data-okit-remote-*`, das Element bleibt.
+//       Jede andere Marke verliert nur, was an ihr lädt; ein Rahmen wird ein Link, `<style>` und `<script>` werden samt Inhalt ein leerer Kommentar (Obsidian zeigt sie ohnehin nicht). Besteht der Text danach nicht dieselbe Prüfung, die eine ladende Marke
+//       findet, gilt für die ganze Notiz der strenge Weg: Die Marke verliert ihr `<` und steht als Text da.
 //       Ein erst aus Makros zusammengesetztes `url(` sieht nur Schicht 2.
 //   (2) Was der Renderer erzeugt, nimmt ein Beobachter am Host weg ({@link watchRemote}); der Rückruf läuft als Mikroaufgabe nach dem Einfügen und kommt dem Laden zuvor (gemessen an `<img>`, `<video>`, `<audio>`, `source`, `srcset`).
 //
@@ -16,7 +18,7 @@
 // Außerdem gilt: (1) liest nur den Text dieser Notiz, nicht den einer eingebetteten. Steht dort `<video poster="https://…">`, ein Stil mit `url()` oder ein Bild-Markdown auf YouTube oder X, lädt es einmal, bevor (2) es wegnimmt.
 // `dom-guard` taugt hier nicht: Er ist für Modelltext, und sein zweiter Durchgang nimmt auch lokale Bildquellen weg.
 import { imageSourceKind } from "../kit/image-source";
-import { scanHtml, type HtmlTag } from "../kit/html-scan";
+import { scanHtml, type HtmlAttribute, type HtmlTag } from "../kit/html-scan";
 import { findInlineCodeSpans } from "../kit/code-spans";
 import { decodeEntities } from "../kit/decode-entities";
 import { listAllFences } from "../kit/fences";
@@ -27,10 +29,20 @@ const PARKED_PREFIX = "data-okit-remote-";
 
 const TAG_WINDOW = 256;
 const LINE_PREFIX = /^(?:[ \t]*>)*/;
+/** Vor einer Marke, die ihre Zeile beginnt (im Zitat sind die `>` schon Leerzeichen). */
+const LINE_START = /^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)*$/;
 const LIST_MARKER = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+/;
 const HTML_LINE = /^(?:[ \t]*>)*[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?<[a-zA-Z/!?]/;
 const RAW_BLOCK = /<(\/?)(?:pre|script|style|textarea)(?=[\s/>]|$)/gi;
-const VIDEO_HOST = String.raw`\s*<?\s*(?:https?:)?\/\/(?:[\w-]+\.)*(?:youtube(?:-nocookie)?\.com|youtu\.be|twitter\.com|x\.com)(?=[\/?#)>\s]|$)`;
+/** Der HTML-Block, der über Leerzeilen läuft (CommonMark, Art 1): sein Anfang am Zeilenanfang, sein Ende irgendwo in einer Zeile. */
+const RAW_START = /^ {0,3}<(?:pre|script|style)(?=[\s>]|$)/i;
+const RAW_END = /<\/(?:pre|script|style)>/i;
+/** Was einen HTML-Block am Ende seiner Zeile beendet. */
+const BLOCK_END = /<\/(?:pre|script|style)>|-->/i;
+/** Ein Kommentar, der in seiner Zeile endet. */
+const COMMENT_LINE = /^ {0,3}<!--.*-->/;
+/** Obsidian macht nur aus `www.`, `m.` und der nackten Adresse ein Video (1.16.2 gelesen); hier zählt jede Unterdomäne, außer den Vorschaubildern auf `img.youtube.com`. */
+const VIDEO_HOST = String.raw`\s*<?\s*(?:https?:)?\/\/(?!img\.youtube\.com\/)(?:[\w-]+\.)*(?:youtube(?:-nocookie)?\.com|youtu\.be|twitter\.com|x\.com)(?=[\/?#)>\s]|$)`;
 
 const indentOf = (text: string): number => (/^[ \t]*/.exec(text)?.[0] ?? '').replace(/\t/g, '    ').length;
 const firstUrl = (text: string): string => /(?:https?:)?\/\/[^\s"'()<>,]+/i.exec(text)?.[0] ?? text.slice(0, 200);
@@ -48,47 +60,156 @@ function tagAt(text: string, at: number, budget: { left: number }): { tag: HtmlT
   }
 }
 
-/** Lädt die Marke etwas aus dem Netz? Beim `<a>` zählt sein Ziel nicht (es braucht einen Klick), ein `style` daran schon. */
+/** `file:///…` nennt eine Datei auf diesem Rechner. Mit einem Rechnernamen (`file://rechner/…`, unter Windows auch `file:////rechner/…`) geht die Anfrage ins Netz. */
+function isLocalFile(value: string): boolean {
+  const path = /^\s*file:\/\/\/(.*)$/is.exec(decodeEntities(value, 'html'))?.[1];
+  if (path === undefined) return false;
+  try {
+    const first = decodeURIComponent(path).charAt(0);
+    return first > ' ' && first !== '/' && first !== '\\';
+  } catch {
+    return false;
+  }
+}
+
+const isLink = (tag: HtmlTag): boolean => tag.name === 'a' || tag.name === 'area';
+
+/** Lädt dieses Attribut etwas? Beim `<a>` zählt sein Ziel nicht (es braucht einen Klick), ein `style` daran schon. */
+function attributeLoads(tag: HtmlTag, a: HtmlAttribute): boolean {
+  if (cssRemote(a.value)) return true;
+  if (isLink(tag)) return false;
+  const remote = (value: string): boolean => !isLocalRef(decodeEntities(value, 'html'), false);
+  if (a.name === 'src' && PARKABLE.has(tag.name) && isLocalFile(a.value)) return false;
+  return (LOADING_ATTRS.has(a.name) && remote(a.value)) ||
+    (SRCSET_ATTRS.has(a.name) && a.value.split(/[\s,]+/).some((t) => t !== '' && remote(t))) ||
+    ((a.name === 'href' || a.name === 'xlink:href') && remote(a.value));
+}
+
+/** Lädt die Marke etwas aus dem Netz? */
 function tagLoads(tag: HtmlTag, source: string): boolean {
   if (tag.closing) return false;
-  const link = tag.name === 'a' || tag.name === 'area';
-  if (tag.attributes.some((a) => cssRemote(a.value))) return true;
-  if (link) return false;
+  if (tag.attributes.some((a) => attributeLoads(tag, a))) return true;
+  if (isLink(tag)) return false;
   if (tag.name === 'style') return true;
-  const remote = (value: string): boolean => !isLocalRef(decodeEntities(value, 'html'), false);
-  return tag.attributes.some((a) =>
-    (LOADING_ATTRS.has(a.name) && remote(a.value)) ||
-    (SRCSET_ATTRS.has(a.name) && a.value.split(/[\s,]+/).some((t) => t !== '' && remote(t))) ||
-    ((a.name === 'href' || a.name === 'xlink:href') && remote(a.value))) || neutralizeRemoteResources(source) !== source;
+  // Eine Datei auf diesem Rechner hält `neutralizeRemoteResources` für fremd.
+  const file = PARKABLE.has(tag.name) ? tag.attributes.find((a) => a.name === 'src' && isLocalFile(a.value)) : undefined;
+  const judged = file === undefined ? source : `${source.slice(0, file.from)}"x"${source.slice(file.to)}`;
+  return neutralizeRemoteResources(judged) !== judged;
 }
 
 /** Elemente, deren Adresse der Verbraucher zu einem Hinweis mit Link machen kann ({@link takeParkedAddress}). */
 const PARKABLE = new Set(['img', 'video', 'audio', 'source']);
 
-/** Die Marke mit geparkter Netz-Adresse (`data-okit-remote-src` bzw. `-poster`); `null`, wenn sie danach noch etwas lädt oder nicht so eindeutig ist, dass man sie umschreiben darf. */
-function parked(tag: HtmlTag, source: string): string | null {
+/** Die Marke mit geparkter Netz-Adresse (`data-okit-remote-src` bzw. `-poster`); `null`, wenn sie danach noch etwas lädt oder nicht so eindeutig ist, dass man sie umschreiben darf.
+ *  Ein Bild mit eigener Quelle verliert nur sein `srcset`; `onRemoved` bekommt dessen Adresse. */
+function parked(tag: HtmlTag, source: string, onRemoved: (ref: string) => void): string | null {
   if (!tag.closed || !PARKABLE.has(tag.name) || source.indexOf('<', 1) !== -1) return null;
-  const remote = (value: string): boolean => imageSourceKind(decodeEntities(value, 'html')) === 'remote';
+  const bare = (value: string): boolean => /^\/\/[^\s/\\]/.test(decodeEntities(value, 'html'));
+  const remote = (value: string): boolean => bare(value) || imageSourceKind(decodeEntities(value, 'html')) === 'remote';
+  // Der Verbraucher macht aus der Adresse einen Link, dafür braucht sie ein Protokoll.
+  const full = (value: string): string => (bare(value) ? `https:${value}` : value);
   let out = `<${tag.name}`;
   let src = '';
   let ownSrc = false;
+  const keepsSource = tag.name === 'img' && tag.attributes.some((a) => a.name === 'src' && a.value.trim() !== '' && !attributeLoads(tag, a));
   for (const a of tag.attributes) {
     const raw = a.from === a.to ? '' : `=${source.slice(a.from, a.to)}`;
     if (a.name === 'srcset') {
       src ||= a.value.split(/[\s,]+/).find(remote) ?? '';
       if (src === '') out += ` ${a.name}${raw}`;
-    } else if ((a.name === 'src' || a.name === 'poster') && remote(a.value)) out += ` ${PARKED_PREFIX}${a.name}${raw}`;
+    } else if ((a.name === 'src' || a.name === 'poster') && remote(a.value)) out += ` ${PARKED_PREFIX}${a.name}${bare(a.value) ? `="${full(a.value).replace(/"/g, '&quot;')}"` : raw}`;
     else {
       ownSrc ||= a.name === 'src';
       out += ` ${a.name}${raw}`;
     }
   }
-  if (src !== '' && !out.includes(` ${PARKED_PREFIX}src=`)) out += ` ${PARKED_PREFIX}src="${src.replace(/"/g, '&quot;')}"`;
+  if (src !== '' && !keepsSource && !out.includes(` ${PARKED_PREFIX}src=`)) out += ` ${PARKED_PREFIX}src="${full(src).replace(/"/g, '&quot;')}"`;
   // Ohne Quelle meldet ein Bild nie `load` (siehe `BLANK_IMAGE`).
   if (tag.name === 'img' && !ownSrc) out += ` src="${BLANK_IMAGE}"`;
   out += tag.selfClosing ? ' />' : '>';
   const after = scanHtml(out).tags[0];
-  return after === undefined || tagLoads(after, out) ? null : out;
+  if (after === undefined || tagLoads(after, out)) return null;
+  if (keepsSource && src !== '') onRemoved(src);
+  return out;
+}
+
+/** Zeichen, mit denen Markdown oder HTML etwas anfängt, als Zahlen-Entity: Der Text liest sich in einem HTML-Block und in einem Absatz gleich. */
+const plainText = (text: string): string => text.replace(/[^\p{L}\p{N} ]/gu, (c) => `&#${String(c.codePointAt(0))};`);
+
+/** Elemente, deren Inhalt der Browser nie als Seite zeigt. Er fällt mit weg, sonst stünde er danach als Text da. */
+const HIDDEN_CONTENT = new Set(['iframe', 'script', 'style']);
+/** Elemente, die ohne Endmarke alles danach verschlucken. */
+const SWALLOWS = /<(?:!--|(?:script|style|textarea|title|xmp|noembed|noframes|template|select)(?=[\s/>]))/i;
+const END_MARK = /<\/(?:script|style)>$/i;
+
+/** Wie tief eine Zeile im Zitat steht. */
+const depthOf = (line: string): number => (LINE_PREFIX.exec(line)?.[0] ?? '').replace(/[^>]/g, '').length;
+
+/** Wo eine Marke steht. `opens`: ganz links unter einer Leerzeile, dort beginnt mit `<style>` und `<script>` ein eigener Block. `first`: Sie beginnt einen HTML-Block. `html`: in einem HTML-Block. `row`: der Anfang ihrer Zeile. */
+interface Place { opens: boolean; first: boolean; html: boolean; row: number }
+
+/** Das Ende des Elements, dessen Marke bei `to` aufhört, oder `null`, wenn Obsidian Text davor zeigen könnte: Der stünde sonst nicht im Export.
+ *  Ein `<style>`- oder `<script>`-Block läuft über Leerzeilen bis zur ersten Endmarke seiner Art (CommonMark, HTML-Block 1); jeder andere HTML-Block endet an der Leerzeile, ein Absatz schon an der nächsten Überschrift. */
+function hiddenEnd(text: string, seen: string, at: number, to: number, name: string, place: Place, ends: Map<string, { end: number; name: string }>): number | null {
+  const frame = name === 'iframe';
+  const kind = frame ? 'iframe' : 'raw';
+  // Ein Ende für alle Marken davor: So liest auch eine Notiz mit tausend offenen `<style>` den Text nur einmal.
+  let next = ends.get(kind);
+  if (next === undefined || next.end < to) {
+    const close = frame ? /<\/(iframe)(?=[\s/>])[^<>]*>/gi : /<\/(pre|script|style)(?=[\s/>])[^<>]*>/gi;
+    close.lastIndex = to;
+    const m = close.exec(seen);
+    next = { end: m === null ? Infinity : m.index + m[0].length, name: (m?.[1] ?? '').toLowerCase() };
+    ends.set(kind, next);
+  }
+  const { end } = next;
+  if (next.name !== name) return null;
+  if (place.opens && !frame) return end;
+  if (end - to > TAG_WINDOW * 64) return null;
+  const inner = seen.slice(to, end);
+  // Ein `-->` oder `</script>` darin beendet, was davor offen ist, und ein Zaun kann dort beginnen: Das bleibt stehen.
+  if (inner.includes('-->')) return null;
+  if (frame && /<iframe|<\/(?:pre|script|style)>|`{3}|~{3}/i.test(inner)) return null;
+  if (!inner.includes('\n')) return end;
+  // Beginnt mitten im Rahmen eine Überschrift oder ein Listenpunkt, kann der HTML-Block dort enden: Obsidian zeigt den Text. Nur beim Rahmen, `* {` ist in CSS kein Listenpunkt.
+  if (frame && /\n(?:[ \t]*>)*[ \t]*(?:#{1,6}[ \t]|[-*+][ \t]|\d+[.)][ \t])/.test(inner)) return null;
+  // Steht davor in der Zeile schon eine Endmarke, endet der HTML-Block mit ihr: Die nächste Zeile zeigt Obsidian als Text.
+  if (BLOCK_END.test(seen.slice(place.row, at))) return null;
+  if (!place.html || /\n[ \t\r]*\n/.test(inner)) return null;
+  const depths = text.slice(place.row, end).split('\n').map(depthOf);
+  return depths.every((d) => d === depths[0]) ? end : null;
+}
+
+/** Was an die Stelle der ladenden Marke bei `at` tritt, und bis wohin: Der Rahmen wird ein Link, `<style>` und `<script>` werden ein leerer Kommentar, jede andere Marke verliert ihre ladenden Attribute. `null`, wenn die Stelle nicht eindeutig ist, `'strict'`, wenn deshalb die ganze Notiz den strengen Weg braucht,
+ *  und bei Bild, Ton und Video, die {@link parked} nicht umschreiben konnte: Ohne Quelle meldet ein Bild nie `load`. */
+function softened(text: string, seen: string, at: number, tag: HtmlTag, source: string, place: Place, ends: Map<string, { end: number; name: string }>, onRemoved: (ref: string) => void, onFrame: () => void): { from: number; to: number; insert: string } | 'strict' | null {
+  if (!tag.closed || PARKABLE.has(tag.name) || source.indexOf('<', 1) !== -1) return null;
+  let to = at + source.length;
+  if (HIDDEN_CONTENT.has(tag.name)) {
+    const end = hiddenEnd(text, seen, at, to, tag.name, place, ends);
+    if (end !== null) to = end;
+    else if (tag.name !== 'iframe') return null;
+    // Der Inhalt des Rahmens bleibt stehen: Ein `<script>` oder ein offener Kommentar darin verschluckte, was folgt.
+    else if (SWALLOWS.test(seen.slice(to, Math.min(ends.get('iframe')?.end ?? to, to + TAG_WINDOW * 64)))) return 'strict';
+  }
+  const lost = tag.attributes.filter((a) => attributeLoads(tag, a));
+  if (tag.name === 'iframe') {
+    const address = decodeEntities(tag.attributes.find((a) => a.name === 'src')?.value ?? '', 'html').trim();
+    if (!/^(?:https?:)?\/\/[^\s/]/i.test(address)) return null;
+    const href = address.startsWith('//') ? `https:${address}` : address;
+    onFrame();
+    const link = `<a href="${plainText(href)}">${plainText(href)}</a>`;
+    // Ein Rahmen am Zeilenanfang beginnt einen HTML-Block, ein Link nicht: Mit `<div>` liest sich, was darunter steht, wie zuvor.
+    return { from: at, to, insert: place.first ? `<div>${link}</div>` : link };
+  }
+  for (const a of lost) onRemoved(firstUrl(a.value));
+  // Ein leerer Kommentar statt nichts: Er trennt, was davor und dahinter steht (`![a](ht<style></style>tp://…)` würde sonst ein Bild), und beginnt und endet als HTML-Block wie das Element.
+  // Die Endmarke bleibt: Sie beendet auch einen Block, der weiter oben begann, sonst verschluckte der den Text danach. Allein zeigt der Browser sie nicht.
+  if (HIDDEN_CONTENT.has(tag.name)) return { from: at, to, insert: `<!-- -->${END_MARK.exec(text.slice(at, to))?.[0] ?? ''}` };
+  const kept = tag.attributes.filter((a) => !lost.includes(a)).map((a) => ` ${a.name}${a.from === a.to ? '' : `=${source.slice(a.from, a.to)}`}`).join('');
+  const insert = `<${tag.name}${kept}${tag.selfClosing ? ' /' : ''}>`;
+  const left = scanHtml(insert).tags[0];
+  return left === undefined || tagLoads(left, insert) ? null : { from: at, to, insert };
 }
 
 /** Die Stellen aller ladenden Marken in `text`, jedes `<` für sich gelesen (eine nie geschlossene Quote verschluckt so keine folgende Marke). Was zu teuer zu lesen ist, gilt als ladend. */
@@ -112,9 +233,22 @@ export function mermaidLoadsRemote(body: string): boolean {
 }
 
 /** Zeilen, die Code sind und wörtlich bleiben: Zäune (auch in Liste und Zitat) und eingerückte Blöcke. In einem HTML-Block ist nichts davon Code. Mermaid-Zäune, die laden, werden hier zu `text`. */
-function codeLines(lines: string[], markdown: string, onRemoved: (ref: string) => void): { code: Set<number>; html: Set<number> } {
+interface LineKinds {
+  code: Set<number>;
+  html: Set<number>;
+  /** Ein Zaun direkt unter rohem HTML: Manchmal ist er für Obsidian doch Code. Dort bleibt es bei `&lt;`, ein Link läse sich im Code schlechter. */
+  unsure: Set<number>;
+}
+function codeLines(lines: string[], markdown: string, onRemoved: (ref: string) => void): LineKinds {
   const code = new Set<number>();
   const html = new Set<number>();
+  const unsure = new Set<number>();
+  let rawOpen = false;
+  let blockEnded = false; // der HTML-Block endete in der Zeile davor: eingerückt folgt darauf Code
+  let listInHtml = false;
+  let depth = 0;
+  let moved = false; // die Zitattiefe wechselte in diesem Absatz
+  let shiftedFrom = lines.length;
   const fences = new Map(listAllFences(markdown).map((f) => [f.openLine, f]));
   let inHtml = false;
   let raw = 0;
@@ -127,6 +261,7 @@ function codeLines(lines: string[], markdown: string, onRemoved: (ref: string) =
     if (rest.trim() === '') {
       inHtml = false;
       afterBlank = true;
+      moved = false;
       if (raw > 0) html.add(i);
       continue;
     }
@@ -136,6 +271,9 @@ function codeLines(lines: string[], markdown: string, onRemoved: (ref: string) =
       lines[i] = line.replace(/mermaid/i, 'text');
       onRemoved(firstUrl(fence.body));
     }
+    if (fence !== undefined) for (let k = i; k <= fence.closeLine; k++) unsure.add(k);
+    // Endet der HTML-Block mitten in diesem Zaun, öffnet die schließende Zeile einen neuen: ab hier ist offen, was Code ist.
+    if (fence !== undefined && (inHtml || rawOpen) && lines.slice(i, fence.closeLine + 1).some((l) => (rawOpen ? RAW_END.test(l) : l.replace(LINE_PREFIX, '').trim() === ''))) shiftedFrom = Math.min(shiftedFrom, i);
     if (fence !== undefined && !inHtml && raw === 0) {
       for (let k = i; k <= fence.closeLine; k++) code.add(k);
       i = fence.closeLine;
@@ -150,15 +288,32 @@ function codeLines(lines: string[], markdown: string, onRemoved: (ref: string) =
       continue;
     }
     inIndented = false;
+    const quotes = depthOf(line);
+    moved ||= quotes !== depth;
+    // Eingerückt und trotzdem nicht sicher Text: Obsidian könnte hier Code lesen.
+    if (indent >= 4 && (blockEnded || listInHtml || moved || (raw > 0 && !rawOpen))) unsure.add(i);
+    else blockEnded = false;
+    depth = quotes;
+    if (/`{3}|~{3}/.test(rest)) unsure.add(i);
     const marker = LIST_MARKER.exec(rest)?.[0] ?? (/^\[\^[^\]]+\]:/.test(rest) ? '    ' : undefined); // eine Fußnote rückt ihre Absätze wie ein Listenpunkt ein
-    if (marker !== undefined) listColumn = Math.max(listColumn, marker.length);
-    else if (indent === 0 && afterBlank) listColumn = 0;
+    if (marker !== undefined) {
+      listColumn = Math.max(listColumn, marker.length);
+      listInHtml ||= inHtml || rawOpen;
+    } else if (indent === 0 && afterBlank) {
+      listColumn = 0;
+      listInHtml = false;
+    }
     afterBlank = /^#{1,6}[ \t]/.test(rest);
+    if (rawOpen || (!inHtml && RAW_START.test(rest))) {
+      rawOpen = !RAW_END.test(rest);
+      blockEnded = !rawOpen;
+    } else if (!inHtml && COMMENT_LINE.test(rest)) blockEnded = true;
     if (HTML_LINE.test(line)) inHtml = true;
     if (inHtml || raw > 0) html.add(i);
     for (const m of line.matchAll(RAW_BLOCK)) raw = m[1] === '/' ? Math.max(0, raw - 1) : raw + 1;
   }
-  return { code, html };
+  for (let k = shiftedFrom; k < lines.length; k++) unsure.add(k);
+  return { code, html, unsure };
 }
 
 /** Zahl der `$`-Läufe ohne `\\` davor (ohne Lookbehind, iOS vor 16.4 kennt keinen). */
@@ -172,8 +327,9 @@ function spansOf(line: string): { start: number; end: number }[] {
 
 const normalizedLabel = (label: string): string => label.trim().replace(/\s+/g, ' ').toLowerCase();
 
-/** Ein Stück Text ohne Code-Zeilen: ladende Marken werden geparkt oder verlieren ihr `<`, Bild-Markdown auf Video-Seiten sein `!`. */
-function disarmProse(lines: string[], htmlLines: ReadonlySet<number>, offset: number, labels: ReadonlySet<string>, onRemoved: (ref: string) => void): string[] {
+/** Ein Stück Text ohne Code-Zeilen: ladende Marken werden geparkt, verlieren ihre ladenden Attribute (`soft`, {@link softened}) oder ihr `<`, Bild-Markdown auf Video-Seiten sein `!`. `null` (nur bei `soft`): Die Notiz braucht den strengen Weg. */
+function disarmProse(lines: string[], kinds: LineKinds, offset: number, labels: ReadonlySet<string>, soft: boolean, onRemoved: (ref: string) => void, onFrame: () => void): string[] | null {
+  const { html: htmlLines, unsure } = kinds;
   const text = lines.join('\n');
   // Nur zum Lesen: das `>` am Zeilenanfang schließt im Zitat keine Marke. Gleiche Länge, also gleiche Stellen.
   const seen = lines.map((l) => l.replace(LINE_PREFIX, (p) => p.replace(/>/g, ' '))).join('\n');
@@ -200,13 +356,34 @@ function disarmProse(lines: string[], htmlLines: ReadonlySet<number>, offset: nu
   };
   const edits: { at: number; remove: number; insert: string }[] = [];
   const parkedRanges: { from: number; to: number }[] = [];
+  const ends = new Map<string, { end: number; name: string }>();
+  let gone = 0;
+  let line = offset;
+  let row = 0;
+  let nl = text.indexOf('\n');
   for (const hit of loadingTags(seen)) {
-    if (inCode(hit.at)) continue;
-    const rewritten = hit.tag === undefined || text.slice(hit.at, hit.at + hit.source.length) !== hit.source ? null : parked(hit.tag, hit.source);
+    if (hit.at < gone || inCode(hit.at)) continue;
+    for (; nl !== -1 && nl < hit.at; nl = text.indexOf('\n', row)) {
+      row = nl + 1;
+      line++;
+    }
+    const tag = text.slice(hit.at, hit.at + hit.source.length) === hit.source ? hit.tag : undefined;
+    const rewritten = tag === undefined ? null : parked(tag, hit.source, onRemoved);
     if (rewritten !== null) {
       // Keine Meldung hier: die Adresse steht noch im Baum, der Verbraucher nennt sie.
       edits.push({ at: hit.at, remove: hit.source.length, insert: rewritten });
       parkedRanges.push({ from: hit.at, to: hit.at + hit.source.length });
+      continue;
+    }
+    const above = lines[line - offset - 1] ?? '';
+    const place = { opens: hit.at === row && above.trim() === '', first: !htmlLines.has(line - 1) && hit.at - row < TAG_WINDOW && LINE_START.test(seen.slice(row, hit.at)), html: htmlLines.has(line), row };
+    const less = soft && tag !== undefined && !unsure.has(line) ? softened(text, seen, hit.at, tag, hit.source, place, ends, onRemoved, onFrame) : null;
+    if (less === 'strict') return null;
+    if (less !== null) {
+      const from = Math.max(less.from, gone);
+      edits.push({ at: from, remove: less.to - from, insert: less.insert });
+      parkedRanges.push({ from, to: less.to });
+      gone = less.to;
       continue;
     }
     edits.push({ at: hit.at, remove: 1, insert: '&lt;' });
@@ -235,10 +412,24 @@ function disarmProse(lines: string[], htmlLines: ReadonlySet<number>, offset: nu
   return (out + text.slice(done)).split('\n');
 }
 
-/** Legt im Text still, was beim Zeichnen lädt (Schicht 1, siehe Kopf). `onRemoved` bekommt jede Adresse, die danach nirgends mehr steht; `onFormulas` läuft, wenn die Formeln der Notiz als Quelltext stehen bleiben. */
-export function disarmCreationLoads(markdown: string, onRemoved: (ref: string) => void, onFormulas: () => void): string {
+/** Legt im Text still, was beim Zeichnen lädt (Schicht 1, siehe Kopf). `onRemoved` bekommt jede Adresse, die danach nirgends mehr steht; `onFormulas` läuft, wenn die Formeln der Notiz als Quelltext stehen bleiben, `onFrame` je Rahmen, der ein Link wurde. */
+export function disarmCreationLoads(markdown: string, onRemoved: (ref: string) => void, onFormulas: () => void, onFrame: () => void = () => undefined): string {
+  // Der schonende Weg gilt nur, wenn der strenge an seinem Ergebnis nichts mehr zu tun findet: Was wegfällt, kann Backticks mitnehmen und damit verschieben, was Code ist.
+  const removed: string[] = [];
+  let frames = 0;
+  let text = disarmCreation(markdown, true, (ref) => { removed.push(ref); }, () => { frames++; });
+  if (text !== null && disarmCreation(text, false, () => undefined, () => undefined) === text) {
+    removed.forEach(onRemoved);
+    for (let i = 0; i < frames; i++) onFrame();
+  } else text = disarmCreation(markdown, false, onRemoved, onFrame);
+  return disarmFormulas(text.split('\n'), onFormulas);
+}
+
+function disarmCreation(markdown: string, soft: false, onRemoved: (ref: string) => void, onFrame: () => void): string;
+function disarmCreation(markdown: string, soft: boolean, onRemoved: (ref: string) => void, onFrame: () => void): string | null;
+function disarmCreation(markdown: string, soft: boolean, onRemoved: (ref: string) => void, onFrame: () => void): string | null {
   const lines = markdown.split('\n');
-  const { code, html } = codeLines(lines, markdown, onRemoved);
+  const kinds = codeLines(lines, markdown, onRemoved);
   // Referenz-Definitionen, die auf eine Video-Seite zeigen.
   const definition = new RegExp(String.raw`^(?:[ \t]*>)*[ \t]*\[([^\]\n]+)\]:${VIDEO_HOST}`, 'i');
   const labels = new Set<string>();
@@ -249,17 +440,19 @@ export function disarmCreationLoads(markdown: string, onRemoved: (ref: string) =
   // Neue Liste statt `splice(…, ...rows)`: die Argumentliste eines Aufrufs ist begrenzt (ab etwa 125.000 Zeilen ein Wurf).
   const out: string[] = [];
   for (let i = 0; i < lines.length;) {
-    if (code.has(i)) {
+    if (kinds.code.has(i)) {
       out.push(lines[i] ?? '');
       i++;
       continue;
     }
     let end = i;
-    while (end < lines.length && !code.has(end)) end++;
-    for (const row of disarmProse(lines.slice(i, end), html, i, labels, onRemoved)) out.push(row);
+    while (end < lines.length && !kinds.code.has(end)) end++;
+    const rows = disarmProse(lines.slice(i, end), kinds, i, labels, soft, onRemoved, onFrame);
+    if (rows === null) return null;
+    for (const row of rows) out.push(row);
     i = end;
   }
-  return disarmFormulas(out, onFormulas);
+  return out.join('\n');
 }
 
 /**
@@ -318,7 +511,7 @@ function parkPictures(root: Element): void {
 }
 
 /** Netz-Adressen der Medien unter `root` nach `data-okit-remote-*` legen, den Rest der Fernquellen entfernt das Kit. */
-function blockRemote(root: Element, onRemoved: (ref: string) => void): void {
+function blockRemote(root: Element, onRemoved: (ref: string) => void, onFrame: () => void): void {
   for (const [selector, attr] of PARKED_SLOTS) {
     for (const el of [root, ...Array.from(root.querySelectorAll(selector))]) {
       if (!el.matches(selector)) continue;
@@ -327,6 +520,12 @@ function blockRemote(root: Element, onRemoved: (ref: string) => void): void {
       const own = el.getAttribute(attr) ?? '';
       const value = imageSourceKind(own) === 'remote' ? own : (set.split(/[\s,]+/).find((t) => imageSourceKind(t) === 'remote') ?? '');
       if (value === '') continue;
+      if (image && value !== own && own !== '' && own !== BLANK_IMAGE) {
+        // Die eigene Quelle bleibt, nur die Auswahl aus dem Netz geht.
+        el.removeAttribute('srcset');
+        onRemoved(value);
+        continue;
+      }
       el.setAttribute(`${PARKED_PREFIX}${attr}`, value);
       if (image) {
         el.removeAttribute('srcset');
@@ -335,7 +534,10 @@ function blockRemote(root: Element, onRemoved: (ref: string) => void): void {
     }
   }
   parkPictures(root);
-  for (const r of neutralizeRemoteResourcesInTree(root).removed) onRemoved(r.ref);
+  for (const r of neutralizeRemoteResourcesInTree(root).removed) {
+    onRemoved(r.ref);
+    if (r.tag === 'iframe') onFrame();
+  }
 }
 
 /** Die geparkte Netz-Adresse eines Mediums (`null` ohne); das Merk-Attribut ist danach weg. */
@@ -346,10 +548,10 @@ export function takeParkedAddress(el: Element, attr: "src" | "poster" = "src"): 
 }
 
 /** Schicht 2: nimmt unter `host` jede Netz-Adresse weg, sobald sie dort steht, auch eine später gesetzte. Die Rückgabe meldet den Beobachter ab. */
-export function watchRemote(host: HTMLElement, onRemoved: (ref: string) => void): () => void {
+export function watchRemote(host: HTMLElement, onRemoved: (ref: string) => void, onFrame: () => void = () => undefined): () => void {
   const clean = (el: Element): void => {
     try {
-      blockRemote(el, onRemoved);
+      blockRemote(el, onRemoved, onFrame);
     } catch {
       // Lieber ein fehlender Block als eine Anfrage; der Host selbst bleibt, leer.
       if (el === host) host.replaceChildren();

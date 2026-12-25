@@ -27,7 +27,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 ### Known limits
 
 - New in this version: where a note mentions `<style>` in inline code without a later `</style>`, inline code and indented code in the paragraphs below can look wrong in the book: `&lt;style>` instead of `<style>`, and a long string instead of the address in an example such as `<img src="https://…">`. Code blocks between backticks are not affected. The next version is planned to correct this.
-- New in this version: some raw HTML in a note comes out as visible HTML text in the book: an embedded video (`<iframe>`), a `<style>` block, an element with a background picture, and a picture from the vault with a `file:///` address. A picture from the vault whose `srcset` names a web address is missing, with a link to that address in its place. A YouTube preview picture that links to the video leaves a piece like `](https://…)` in the text. Pictures from the vault written as `![[…]]` or `![](…)` stay in the book. The next version is planned to correct this too.
+- A video in an embedded note is missing from the book, without a link in its place. The notice after the export counts it as simplified.
+- On Android the export is not measured. Pictures from the vault can be missing from the book there, above all those with a `file:///` address. According to the code, 0.16.0 behaves the same.
 
 ## [0.16.0] — 2026-12-24
 
