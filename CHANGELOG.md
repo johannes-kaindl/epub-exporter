@@ -13,8 +13,20 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ### Fixed
 
+- **Missing text:** if a note has three backticks inside a comment (`%%` or `<!-- -->`) or a formula, everything from there to the next code block was missing from the book, often the rest of the chapter, and nothing said so. If you made a book from such notes with an earlier version, export it again.
+- Code below a list item, and code indented by four spaces that contains three backticks, could come out as a word like `EPUBEXPORTERCODE0` instead of the code.
+- If Obsidian saves the book note at the moment the plugin writes into it, for example because you switch to another note, nothing is lost any more: book properties, chapter order, order numbers, the cover link and “Consolidate”. Until now such a change could be missing from the note although it had been reported as done.
+- If a cover was created but the link did not reach the book note, the message gives the path of the image and the reason, and the next try adds only the link instead of drawing another image. A cover field written over several lines no longer ends in “Cover saved”.
+- If you rename the book note while the cover is being drawn, it still gets the link. A failure after you closed the dialog appears as a notice.
+- A chapter you add to the book note while “Consolidate” is running stays in the book, and no chapter appears twice.
+- “Write order” changes nothing if one of the notes is not stored as UTF-8. Before, the other notes got their number and the book was rearranged. If a note cannot be written, the message names it.
+- If `data.json` is there but cannot be read (damaged or half synced), the plugin does not start. Until now it started with default settings. The file stays as it is. A notice names it and offers “Start over with default settings”, which keeps the damaged file under another name. As soon as a readable version arrives, for example from Obsidian Sync, the plugin starts by itself.
 - Command line: a control character in an answer (from a note title, for example) can no longer clear the terminal or cover earlier lines.
 - README: web links stay links in the book. The earlier text said that links pointing outside become plain text.
+
+### Known limits
+
+- New in this version: where a note mentions `<style>` in inline code without a later `</style>`, inline code and indented code in the paragraphs below can look wrong in the book: `&lt;style>` instead of `<style>`, and a long string instead of the address in an example such as `<img src="https://…">`. Code blocks between backticks are not affected. The next version is planned to correct this.
 
 ## [0.16.0] — 2026-12-24
 

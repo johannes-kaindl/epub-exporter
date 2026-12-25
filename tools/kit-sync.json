@@ -67,7 +67,10 @@
         "validate-input",
         "crop",
         "read-value",
-        "visible-line"
+        "visible-line",
+        "placeholder",
+        "diff",
+        "fence-body"
       ]
     },
     {
@@ -117,7 +120,11 @@
         "vault-crews-source",
         "html-scan",
         "image-source",
-        "marked-path"
+        "marked-path",
+        "block-writer",
+        "edit-confirmed",
+        "note-edit",
+        "strict-text"
       ],
       "rewrite": [
         [
@@ -190,7 +197,13 @@
         "plugin-settings",
         "document-sheets",
         "dropdown-measure",
-        "render-remote-block"
+        "render-remote-block",
+        "edit-note",
+        "note-settled",
+        "plugin-dir",
+        "read-utf8",
+        "settings-file-notices",
+        "write-ports"
       ],
       "rewrite": [
         [
