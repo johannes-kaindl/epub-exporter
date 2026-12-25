@@ -98,7 +98,7 @@ let PORT = 0;
 
 /** Soll-Liste (Nenner der Bilanz). C0 und C1 rahmen die Pruefpunkte (Rest-Stub / Aufraeumprotokoll). */
 const PUNKTE = [
-  "C0", "S1", "S2", "S3", "S6", "S4", "S5", "X1", "R1", "R2", "R3", "E1", "E2", "E3", "T1", "T2", "T3", "F1", "O1", "O2", "O3", "O4", "O5", "A1", "K1", "N1", "W1", "TH1", "TH2", "TH3", "TH5", "TH4", "C1",
+  "C0", "S1", "S2", "S3", "S6", "S4", "S5", "X1", "R1", "R2", "R3", "E1", "E2", "E3", "T1", "T2", "T3", "F1", "O1", "O2", "O3", "O4", "O5", "A1", "K1", "N1", "W1", "W2", "TH1", "TH2", "TH3", "TH5", "TH4", "C1",
 ] as const;
 type PunktId = (typeof PUNKTE)[number];
 
@@ -885,6 +885,42 @@ async function pruefeKonsolidieren(cdp: Cdp): Promise<string | null> {
 const NETZ_NOTIZ = `${SMOKE_DIR}/Netz.md`;
 const NETZ_TEIL = `${SMOKE_DIR}/Netz Teil.md`;
 const NETZ_EPUB = `${SMOKE_DIR}/Netz.epub`;
+
+/** Ein Zaun, den Obsidian nicht als Codeblock liest, und Code an ungewoehnlicher Stelle: Name, Notiztext, was im Export stehen muss. */
+const ZAUN_FORMEN: readonly (readonly [string, string, readonly string[]])[] = [
+  ["formel", "ANFANG\n\n$$\n```\n$$\n\nMITTE\n\n```\n\nENDE\n", ["ANFANG", "MITTE", "ENDE"]],
+  ["html-kommentar", "ANFANG\n\n<!--\n\n```\n\n-->\n\nMITTE\n\n```\n\nENDE\n", ["ANFANG", "MITTE", "ENDE"]],
+  ["kommentar", "ANFANG\n\n%%\n```\n%%\n\nMITTE\n\n```\n\nENDE\n", ["ANFANG", "MITTE", "ENDE"]],
+  ["ganz-im-kommentar", "ANFANG\n\n%%\n```\nverborgen\n```\n%%\n\nMITTE\n\nENDE\n", ["ANFANG", "MITTE", "ENDE"]],
+  ["listenpunkt", "* ANFANG\n\n    ```js\n    befehl()\n    ```\n\nENDE\n", ["ANFANG", "befehl()", "ENDE"]],
+  ["eingerueckt", "ANFANG\n\n    ```js\n    befehl()\n    ```\n\nENDE\n", ["ANFANG", "befehl()", "ENDE"]],
+  ["gewoehnlich", "ANFANG\n\n```js\nbefehl()\n```\n\nENDE\n", ["ANFANG", "befehl()", "ENDE"]],
+];
+
+const ZAUN_NOTIZ = `${SMOKE_DIR}/Zaun.md`;
+const ZAUN_EPUB = `${SMOKE_DIR}/Zaun.epub`;
+
+/** W2: Kein Text fehlt, und kein Platzhalter steht im Buch. Rot an 0.16.0 bei allen Formen ausser „ganz-im-kommentar“ und „gewoehnlich“ (in Node gemessen). */
+async function pruefeZaun(cdp: Cdp): Promise<string | null> {
+  const fehler: string[] = [];
+  try {
+    for (const [name, notiz, soll] of ZAUN_FORMEN) {
+      await inDenPapierkorb(cdp, [ZAUN_EPUB]);
+      await schreibeDatei(cdp, ZAUN_NOTIZ, `# Zaun ${name}\n\n${notiz}`);
+      if (!(await openExisting(cdp, ZAUN_NOTIZ, "source"))) throw new Vorbedingung(`${ZAUN_NOTIZ} liess sich nicht oeffnen`);
+      await cdp.evaluate(`app.commands.executeCommandById("epub-exporter:export-epub"); return true;`);
+      const buch = entpacke(await liesStabil(await warteAufDatei(cdp, ZAUN_EPUB)));
+      const text = [...buch].filter(([pfad]) => /chapter[^/]*\.xhtml$/.test(pfad)).map(([, inhalt]) => inhalt).join("\n").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+      if (!text.includes(`Zaun ${name}`)) throw new Vorbedingung(`im Buch steht nicht die Notiz „${name}“: ${text.slice(0, 200)}`);
+      const fehlt = soll.filter((t) => !text.includes(t));
+      if (fehlt.length > 0 || /EPUBEXPORTERCODE|verborgen/.test(text)) fehler.push(`${name}: fehlt ${fehlt.join(", ") || "nichts"}, im Buch „${text.trim().slice(-160)}“`);
+    }
+    console.log(`MESSUNG W2: ${ZAUN_FORMEN.length} Formen, falsch ${fehler.length}`);
+    return fehler.length > 0 ? fehler.join(" | ") : null;
+  } finally {
+    await inDenPapierkorb(cdp, [ZAUN_EPUB, ZAUN_NOTIZ]);
+  }
+}
 
 /** W1: Der Zaehlserver sagt, was abgerufen wurde. Exportiert wird aus dem reinen Quelltext: in der Live-Vorschau luede Obsidian die Bilder selbst, und die Null gehoerte nicht dem Export.
  *  Jeder Lauf hat einen eigenen Port, also eigene Adressen; ein Bild aus dem Speicher des Browsers taeuscht keine Null vor. */
@@ -1881,6 +1917,7 @@ const PRUEFPUNKTE: Pruefpunkt[] = [
   { id: "K1", was: "Konsolidieren (move, alle Bilder): prozentkodierte Bildpfade landen in _assets; Abschnitt, Zwischentext und tote Einbettung bleiben; ein Ordner, der sich nur in der Schreibweise unterscheidet, bleibt unberuehrt", pruefe: pruefeKonsolidieren },
   { id: "N1", was: "Notiz-Befehle bei fokussierter eigener Seitenleiste: die Notiz wird gefunden, consolidate-book bleibt verfuegbar", pruefe: pruefeBefehleBeiSeitenleiste },
   { id: "W1", was: "Netzbild (direkt und in einer eingebetteten Notiz): im Buch steht ein Link mit seinem Namen, der Export fragt die Adresse nicht ab; die Leseansicht derselben Notiz fragt sie ab (Kontrolle)", pruefe: pruefeNetzbild },
+  { id: "W2", was: "Drei Backticks in Kommentar, Formel, Listenpunkt und eingeruecktem Code (sieben Formen): im Buch steht der ganze Text, kein Platzhalterwort", pruefe: pruefeZaun },
   { id: "TH1", was: "Theme-Datei per Notiz-Eigenschaft: woertliche Werte hell und dunkel in book.css, eigenes CSS dahinter", pruefe: pruefeThemeDatei },
   { id: "TH2", was: "Aktives Theme: laufende Variante aus dem Fenster in book.css, die andere gemeldet", pruefe: pruefeThemeAktiv },
   { id: "TH3", was: "Installiertes Theme nur mit woertlichen Werten, nichts Rohes oder Nachladendes; unbekanntes Theme gemeldet", pruefe: pruefeThemeInstalliert },
