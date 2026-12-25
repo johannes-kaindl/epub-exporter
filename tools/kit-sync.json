@@ -124,7 +124,8 @@
         "block-writer",
         "edit-confirmed",
         "note-edit",
-        "strict-text"
+        "strict-text",
+        "editor-write"
       ],
       "rewrite": [
         [
@@ -144,7 +145,13 @@
       "modules": [
         "code-blocks"
       ],
-      "vendorJson": "src/vendor/kit"
+      "vendorJson": "src/vendor/kit",
+      "rewrite": [
+        [
+          "../../vendor/code-kit/pure/",
+          "../"
+        ]
+      ]
     },
     {
       "dir": "src/vendor/kit-obsidian",
