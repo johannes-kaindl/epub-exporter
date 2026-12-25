@@ -986,24 +986,29 @@ async function pruefeDiagramme(cdp: Cdp): Promise<string | null> {
     const formen = [...direkt, ...teil];
     await schreibeDatei(cdp, DIAGRAMM_TEIL, `TEIL-ANFANG\n\n${teil.map((f) => f.text).join("\n\n")}\n\nTEIL-ENDE\n`);
     await schreibeDatei(cdp, DIAGRAMM_NOTIZ, `# Diagramme\n\nANFANG\n\n\`\`\`mermaid\nflowchart TD\n  H["siehe ${server.url}/nur-text.png"] --> I\n\`\`\`\n\n${direkt.map((f) => f.text).join("\n\n")}\n\n![[Diagramme Teil]]\n\nENDE\n`);
-    const quelltext = await cdp.evaluate<boolean>(`
-      await new Promise((r) => setTimeout(r, 800));
-      let leaf = app.workspace.getMostRecentLeaf(app.workspace.rootSplit);
-      if (!leaf || !leaf.parent) leaf = app.workspace.getLeaf(true);
-      await leaf.openFile(app.vault.getAbstractFileByPath(${JSON.stringify(DIAGRAMM_NOTIZ)}), { state: { mode: "source", source: true } });
-      app.workspace.setActiveLeaf(leaf, { focus: true });
-      await new Promise((r) => setTimeout(r, 500));
-      return leaf.view.getState().source === true && leaf.view.getState().mode === "source";
-    `);
-    if (!quelltext) throw new Vorbedingung("die Notiz steht nicht im reinen Quelltext");
-    await server.ruhe();
-    server.leeren();
-
-    await cdp.evaluate(`app.commands.executeCommandById("epub-exporter:export-epub"); return true;`);
-    const buch = entpacke(await liesStabil(await warteAufDatei(cdp, DIAGRAMM_EPUB, 60_000)));
-    if (!(await server.ruhe(3000, 20_000))) throw new Vorbedingung("am Zaehlserver kam keine Ruhe");
-    const imExport = server.jeAdresse();
-    server.leeren();
+    /** Ein Export aus dem reinen Quelltext: das Buch und was der Zaehlserver dabei sah. */
+    const exportiere = async (): Promise<{ buch: ReturnType<typeof entpacke>; anfragen: ReturnType<typeof server.jeAdresse> }> => {
+      await inDenPapierkorb(cdp, [DIAGRAMM_EPUB]);
+      const quelltext = await cdp.evaluate<boolean>(`
+        await new Promise((r) => setTimeout(r, 800));
+        let leaf = app.workspace.getMostRecentLeaf(app.workspace.rootSplit);
+        if (!leaf || !leaf.parent) leaf = app.workspace.getLeaf(true);
+        await leaf.openFile(app.vault.getAbstractFileByPath(${JSON.stringify(DIAGRAMM_NOTIZ)}), { state: { mode: "source", source: true } });
+        app.workspace.setActiveLeaf(leaf, { focus: true });
+        await new Promise((r) => setTimeout(r, 500));
+        return leaf.view.getState().source === true && leaf.view.getState().mode === "source";
+      `);
+      if (!quelltext) throw new Vorbedingung("die Notiz steht nicht im reinen Quelltext");
+      await server.ruhe();
+      server.leeren();
+      await cdp.evaluate(`app.commands.executeCommandById("epub-exporter:export-epub"); return true;`);
+      const buch = entpacke(await liesStabil(await warteAufDatei(cdp, DIAGRAMM_EPUB, 60_000)));
+      if (!(await server.ruhe(3000, 20_000))) throw new Vorbedingung("am Zaehlserver kam keine Ruhe");
+      const anfragen = server.jeAdresse();
+      server.leeren();
+      return { buch, anfragen };
+    };
+    const { buch, anfragen: imExport } = await exportiere();
 
     // Kontrolle: je Form eine eigene Notiz in der Leseansicht (in einer langen Notiz zeichnet Obsidian nur, was im Bild steht). Eine Form, die auch dort nichts laedt, ist im Export nicht gemessen.
     const kontrolle: { name: string; geladen: boolean; gezeichnet: boolean }[] = [];
@@ -1022,6 +1027,8 @@ async function pruefeDiagramme(cdp: Cdp): Promise<string | null> {
       kontrolle.push({ name, geladen: server.anzahl(f.adresse) > 0, gezeichnet });
       await inDenPapierkorb(cdp, notizen);
     }
+    // Zweiter Export, nachdem die Leseansicht dieselben Bilder in dieser Sitzung schon geladen hat.
+    const { anfragen: imZweiten } = await exportiere();
     const geladen = kontrolle.filter((k) => k.geladen).map((k) => k.name);
     const stumm = kontrolle.filter((k) => !k.geladen).map((k) => `${k.name} (${k.gezeichnet ? "gezeichnet, laedt nicht" : "nicht gezeichnet"})`);
 
@@ -1029,8 +1036,9 @@ async function pruefeDiagramme(cdp: Cdp): Promise<string | null> {
     const alsText = xhtml.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&");
     const fehlt = [...["ANFANG", "TEIL-ANFANG", "TEIL-ENDE", "ENDE"].filter((t) => !alsText.includes(t)), ...geladen.filter((n) => !alsText.includes(`/${n}.png`))];
     const bilder = (xhtml.match(/<img/g) ?? []).length;
-    console.log(`MESSUNG W4: Anfragen im Export ${JSON.stringify(imExport)}; ${geladen.length} von ${formen.length} Diagrammen gemessen (die Leseansicht laedt sie); davon im Buch nicht als Code: ${fehlt.join(", ") || "keins"}; nicht gemessen: ${stumm.join(", ") || "keins"}; Bilder im Buch ${bilder}`);
+    console.log(`MESSUNG W4: Anfragen im Export ${JSON.stringify(imExport)}, im zweiten Export nach der Leseansicht ${JSON.stringify(imZweiten)}; ${geladen.length} von ${formen.length} Diagrammen gemessen (die Leseansicht laedt sie); davon im Buch nicht als Code: ${fehlt.join(", ") || "keins"}; nicht gemessen: ${stumm.join(", ") || "keins"}; Bilder im Buch ${bilder}`);
     if (Object.keys(imExport).length > 0) return `der Export fragte ab: ${JSON.stringify(imExport)}`;
+    if (Object.keys(imZweiten).length > 0) return `der zweite Export, nach der Leseansicht, fragte ab: ${JSON.stringify(imZweiten)}`;
     if (geladen.length === 0) throw new Vorbedingung("die Leseansicht lud kein einziges Diagramm, eine Null im Export belegt dann nichts");
     if (fehlt.length > 0) return `im Buch fehlt: ${fehlt.join(", ")}`;
     return bilder === 1 ? null : `das Diagramm mit einer Adresse als Text soll das einzige Bild sein, im Buch stehen ${bilder}`;
