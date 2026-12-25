@@ -87,6 +87,7 @@ import { messeErreichbarkeit } from "../../../tools/obsidian-cdp/pflichtpunkte.j
 import { mobilAus, mobilEin } from "../../../tools/obsidian-cdp/chat-layout.js";
 import { capture } from "../../../tools/obsidian-cdp/shot.js";
 import { buildVault, stagingVaultDir } from "../../../tools/obsidian-cdp/vault.js";
+import { zaehlserver } from "../../../tools/obsidian-cdp/zaehlserver.js";
 
 const REPO_NAME = "epub-exporter";
 const PLUGIN_ID = "epub-exporter";
@@ -97,7 +98,7 @@ let PORT = 0;
 
 /** Soll-Liste (Nenner der Bilanz). C0 und C1 rahmen die Pruefpunkte (Rest-Stub / Aufraeumprotokoll). */
 const PUNKTE = [
-  "C0", "S1", "S2", "S3", "S6", "S4", "S5", "X1", "R1", "R2", "R3", "E1", "E2", "E3", "T1", "T2", "T3", "F1", "O1", "O2", "O3", "O4", "O5", "A1", "K1", "N1", "TH1", "TH2", "TH3", "TH5", "TH4", "C1",
+  "C0", "S1", "S2", "S3", "S6", "S4", "S5", "X1", "R1", "R2", "R3", "E1", "E2", "E3", "T1", "T2", "T3", "F1", "O1", "O2", "O3", "O4", "O5", "A1", "K1", "N1", "W1", "TH1", "TH2", "TH3", "TH5", "TH4", "C1",
 ] as const;
 type PunktId = (typeof PUNKTE)[number];
 
@@ -878,6 +879,56 @@ async function pruefeKonsolidieren(cdp: Cdp): Promise<string | null> {
     `);
     await schliesseUeberlagerungen(cdp);
     await inDenPapierkorb(cdp, [K_DIR]);
+  }
+}
+
+const NETZ_NOTIZ = `${SMOKE_DIR}/Netz.md`;
+const NETZ_TEIL = `${SMOKE_DIR}/Netz Teil.md`;
+const NETZ_EPUB = `${SMOKE_DIR}/Netz.epub`;
+
+/** W1: Der Zaehlserver sagt, was abgerufen wurde. Exportiert wird aus dem reinen Quelltext: in der Live-Vorschau luede Obsidian die Bilder selbst, und die Null gehoerte nicht dem Export.
+ *  Jeder Lauf hat einen eigenen Port, also eigene Adressen; ein Bild aus dem Speicher des Browsers taeuscht keine Null vor. */
+async function pruefeNetzbild(cdp: Cdp): Promise<string | null> {
+  const server = await zaehlserver();
+  try {
+    await inDenPapierkorb(cdp, [NETZ_EPUB]);
+    await schreibeDatei(cdp, NETZ_TEIL, `Teil davor.\n\n![Boje](${server.url}/boje.png)\n\nTeil danach.\n`);
+    await schreibeDatei(cdp, NETZ_NOTIZ, `# Netz\n\nText davor.\n\n![Leuchtturm](${server.url}/turm.png)\n\n![[Netz Teil]]\n\nText danach.\n`);
+    const quelltext = await cdp.evaluate<boolean>(`
+      await new Promise((r) => setTimeout(r, 800));
+      let leaf = app.workspace.getMostRecentLeaf(app.workspace.rootSplit);
+      if (!leaf || !leaf.parent) leaf = app.workspace.getLeaf(true);
+      await leaf.openFile(app.vault.getAbstractFileByPath(${JSON.stringify(NETZ_NOTIZ)}), { state: { mode: "source", source: true } });
+      app.workspace.setActiveLeaf(leaf, { focus: true });
+      await new Promise((r) => setTimeout(r, 500));
+      return leaf.view.getState().source === true && leaf.view.getState().mode === "source";
+    `);
+    if (!quelltext) throw new Vorbedingung("die Notiz steht nicht im reinen Quelltext");
+    await server.ruhe();
+    server.leeren();
+
+    await cdp.evaluate(`app.commands.executeCommandById("epub-exporter:export-epub"); return true;`);
+    const buch = entpacke(await liesStabil(await warteAufDatei(cdp, NETZ_EPUB)));
+    if (!(await server.ruhe(1500, 10_000))) throw new Vorbedingung("am Zaehlserver kam keine Ruhe");
+    const imExport = server.jeAdresse();
+    server.leeren();
+
+    // Kontrolle (derselbe Aufbau muss zaehlen koennen): die Leseansicht laedt beide Bilder.
+    if (!(await openExisting(cdp, NETZ_NOTIZ, "preview"))) throw new Vorbedingung(`${NETZ_NOTIZ} liess sich nicht in der Leseansicht oeffnen`);
+    await server.ruhe(1500, 10_000);
+    const kontrolle = [server.anzahl("/turm.png"), server.anzahl("/boje.png")];
+    if (kontrolle.some((n) => n === 0)) throw new Vorbedingung(`die Leseansicht fragte nicht beide Bilder ab (${kontrolle.join("/")}), eine Null im Export belegt dann nichts`);
+
+    const text = [...buch].filter(([pfad]) => /chapter[^/]*\.xhtml$/.test(pfad)).map(([, inhalt]) => inhalt).join("\n");
+    const soll = ["Text davor.", "Teil davor.", "Teil danach.", "Text danach.", `<a href="${server.url}/turm.png">Leuchtturm</a>`, `<a href="${server.url}/boje.png">Boje</a>`];
+    const fehlt = soll.filter((t) => !text.includes(t));
+    console.log(`MESSUNG W1: Anfragen im Export ${JSON.stringify(imExport)}, Kontrolle ${kontrolle.join("/")}, <img> im Buch ${(text.match(/<img/g) ?? []).length}`);
+    if (Object.keys(imExport).length > 0) return `der Export fragte ab: ${JSON.stringify(imExport)}`;
+    if (fehlt.length > 0) return `im Buch fehlt: ${fehlt.join(" | ")} — ${text.slice(-900)}`;
+    return text.includes("<img") ? `im Buch steht ein Bild: ${text.slice(-900)}` : null;
+  } finally {
+    await server.close();
+    await inDenPapierkorb(cdp, [NETZ_EPUB, NETZ_NOTIZ, NETZ_TEIL]);
   }
 }
 
@@ -1829,6 +1880,7 @@ const PRUEFPUNKTE: Pruefpunkt[] = [
   },
   { id: "K1", was: "Konsolidieren (move, alle Bilder): prozentkodierte Bildpfade landen in _assets; Abschnitt, Zwischentext und tote Einbettung bleiben; ein Ordner, der sich nur in der Schreibweise unterscheidet, bleibt unberuehrt", pruefe: pruefeKonsolidieren },
   { id: "N1", was: "Notiz-Befehle bei fokussierter eigener Seitenleiste: die Notiz wird gefunden, consolidate-book bleibt verfuegbar", pruefe: pruefeBefehleBeiSeitenleiste },
+  { id: "W1", was: "Netzbild (direkt und in einer eingebetteten Notiz): im Buch steht ein Link mit seinem Namen, der Export fragt die Adresse nicht ab; die Leseansicht derselben Notiz fragt sie ab (Kontrolle)", pruefe: pruefeNetzbild },
   { id: "TH1", was: "Theme-Datei per Notiz-Eigenschaft: woertliche Werte hell und dunkel in book.css, eigenes CSS dahinter", pruefe: pruefeThemeDatei },
   { id: "TH2", was: "Aktives Theme: laufende Variante aus dem Fenster in book.css, die andere gemeldet", pruefe: pruefeThemeAktiv },
   { id: "TH3", was: "Installiertes Theme nur mit woertlichen Werten, nichts Rohes oder Nachladendes; unbekanntes Theme gemeldet", pruefe: pruefeThemeInstalliert },
