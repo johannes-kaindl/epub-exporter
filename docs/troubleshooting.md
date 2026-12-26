@@ -8,6 +8,20 @@ summary: "Each entry starts with what you see — the wording is the plugin's ow
 
 Each entry starts with what you see — the wording is the plugin's own English text (in a German interface the same messages appear in German) — then the cause and what to do. If yours is not here, see [Getting help](#getting-help).
 
+## EPUB Exporter does not start
+
+> EPUB Exporter has not started, because its settings file cannot be read (…).
+
+**Cause:** the plugin's `data.json` is damaged, only half synced or held by another program. Until it can be read, the sidebar, the commands, the settings, the *EPUB chapters* view and the entries in the right-click menu are missing. The file stays as it is. If you closed the notice, **EPUB Exporter: Check settings file** in the command palette shows it again.
+
+**Fix:** if a sync is still running or another program is using the file, let it finish. Otherwise restore the file from a backup or from the version history of Obsidian Sync. EPUB Exporter then starts by itself.
+
+If there is no good version, press **Start over with default settings** in the notice. All settings go back to their defaults. Your synced devices get the new settings too. The damaged file stays in the plugin folder as `data-unreadable-….json`; delete it when you no longer need it. Your notes and books are not touched.
+
+> EPUB Exporter: The damaged settings file could not be renamed, so nothing was changed (…).
+
+**Fix:** check whether the file is write-protected or in use by another program, then run **EPUB Exporter: Check settings file** and try again.
+
 ## The EPUB contains only the book note, not the chapters
 
 No message appears; the export succeeds, but the book has one chapter — the book note itself, with the embeds left as text. In the sidebar the note is listed as **Note**, not **Book note**.
