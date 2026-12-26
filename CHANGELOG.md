@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [0.16.1] — 2026-12-26
+
 ### Changed
 
 - A picture from the web, which was silently left out of the book, is now a link with the name of the picture (inside a link only its name).
