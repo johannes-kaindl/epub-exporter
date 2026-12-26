@@ -56,6 +56,18 @@ No message appears; the export succeeds, but the book has one chapter — the bo
 
 **Fix:** nothing is required. Open the EPUB and check the marked passages; rewrite them as plain paragraphs if they matter.
 
+## A diagram is code in the book
+
+**Cause:** a Mermaid diagram that could load something from the web stays as code, in doubt as well. That includes a diagram with a backslash in it, for example a formula such as `$$\frac{a}{b}$$`.
+
+**Fix:** leave out the web address or the formula command. Formulas without a command, such as `$$x^2$$`, and line breaks written as `\n` are drawn.
+
+## An embedded PDF is missing from the book
+
+**Cause:** a PDF cannot be part of the book, and no notice says that it was left out.
+
+**Fix:** pass the file on separately.
+
 ## EPUB export failed
 
 > EPUB export failed — see console for details.

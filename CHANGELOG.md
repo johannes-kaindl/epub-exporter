@@ -7,8 +7,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 ### Changed
 
 - A picture from the web, which was silently left out of the book, is now a link with the name of the picture (inside a link only its name).
-- On a computer, an export no longer requests the web addresses in your notes. On an iPhone, Obsidian still requests a picture written as `![](https://…)` during the export, although it is not in the book. iPad is not measured. A YouTube or X address and some raw HTML inside an embedded note still load once, see SECURITY.md.
-- A Mermaid diagram that would load something from the web stays as code.
+- On a computer, an export does not request the web addresses in your notes. On an iPhone, Obsidian still requests a picture written as `![](https://…)` during the export, although it is not in the book. iPad is not measured. A YouTube or X address and some raw HTML inside an embedded note still load once, see SECURITY.md.
+- A Mermaid diagram that could load something from the web stays as code, in doubt as well.
 - A theme file of yours that refers to something outside (`@import`, a `url()` to another place) or cannot be checked is named in a notice after the export, with the line. Until now it was missing from the book without a word. A theme installed in Obsidian does not count.
 
 ### Fixed
@@ -27,6 +27,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 ### Known limits
 
 - New in this version: where a note mentions `<style>` in inline code without a later `</style>`, inline code and indented code in the paragraphs below can look wrong in the book: `&lt;style>` instead of `<style>`, and a long string instead of the address in an example such as `<img src="https://…">`. Code blocks between backticks are not affected. The next version is planned to correct this.
+- A Mermaid diagram with a backslash in it, for example a formula such as `$$\frac{a}{b}$$`, stays as code. Formulas without a command, such as `$$x^2$$`, and line breaks written as `\n` are fine.
+- An embedded PDF is missing from the book, and no notice says so. Pass the file on separately.
 - A video in an embedded note is missing from the book, without a link in its place. The notice after the export counts it as simplified.
 - On Android the export is not measured. Pictures from the vault can be missing from the book there, above all those with a `file:///` address. According to the code, 0.16.0 behaves the same.
 

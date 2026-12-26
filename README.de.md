@@ -175,9 +175,16 @@ Die beiden Konsolidieren-Einstellungen sind nur der **Vorschlag** im Dialog — 
 
 Das EPUB wird vollständig im Plugin gebaut, ohne EPUB- oder ZIP-Bibliothek: ein minimaler, unkomprimierter ZIP-Writer schreibt `mimetype` zuerst (wie die Spezifikation es verlangt), darauf Container, OPF-Paket und Navigations-Dokument. Deshalb läuft der Export auch auf Mobile und braucht keine Netzwerkverbindung.
 
-Jedes Kapitel wird von Obsidian gerendert und dann aus dem DOM nach XHTML übersetzt. Was EPUB nicht kennt, wird auf das nächstliegende Element heruntergebrochen statt weggelassen — wie viele Elemente das betraf, meldet eine Notiz nach dem Export. Code-Blöcke werden vor dem Rendern gegen Platzhalter getauscht und danach unverändert wieder eingesetzt, damit kein Syntax-Highlighting im Buch landet; ein Mermaid-Block geht als Bild des Diagramms ins Buch (lässt er sich nicht zeichnen, bleibt er Code). Bilder aus dem Vault werden je einmal abgelegt, mit dem aus dem Inhalt gelesenen Medientyp (PNG, JPEG, GIF, SVG, WebP), und ein auf ein Canvas gezeichnetes Diagramm wird zum Bild; ein Bild aus dem Netz wird nicht übernommen, an seiner Stelle steht im Buch ein Link; Web-Links bleiben Links, Links auf Notizen innerhalb desselben Buchs werden zu internen Sprungzielen, Links auf andere Notizen zu einfachem Text.
+Jedes Kapitel wird von Obsidian gerendert und dann aus dem DOM nach XHTML übersetzt. Was EPUB nicht kennt, wird auf das nächstliegende Element heruntergebrochen statt weggelassen — wie viele Elemente das betraf, meldet eine Notiz nach dem Export. Code-Blöcke werden vor dem Rendern gegen Platzhalter getauscht und danach unverändert wieder eingesetzt, damit kein Syntax-Highlighting im Buch landet; ein Mermaid-Block geht als Bild des Diagramms ins Buch (lässt er sich nicht zeichnen oder könnte er etwas aus dem Netz laden, bleibt er Code). Bilder aus dem Vault werden je einmal abgelegt, mit dem aus dem Inhalt gelesenen Medientyp (PNG, JPEG, GIF, SVG, WebP), und ein auf ein Canvas gezeichnetes Diagramm wird zum Bild; ein Bild aus dem Netz wird nicht übernommen, an seiner Stelle steht im Buch ein Link; Web-Links bleiben Links, Links auf Notizen innerhalb desselben Buchs werden zu internen Sprungzielen, Links auf andere Notizen zu einfachem Text.
 
 Am Rechner ruft der Export die Netzbilder deiner Notizen nicht ab. Am iPhone ruft Obsidian ein Bild der Form `![](https://…)` noch ab, während es die Notiz für den Export zeichnet; im Buch steht es nicht. Das iPad ist nicht gemessen. Eine Grenze gilt überall: Eine Adresse von YouTube oder X und manches rohe HTML (etwa das `poster` eines Videos, eine Netzadresse in einem `style` oder ein `<iframe>`) laden in einer *eingebetteten* Notiz weiterhin einmal, während sie gezeichnet wird.
+
+Was nicht im Buch steht:
+
+- **Eine eingebettete PDF** fehlt, und kein Hinweis sagt es. Gib die Datei getrennt weiter.
+- **Ein Video in einer eingebetteten Notiz** fehlt ohne Link an seiner Stelle; die Meldung nach dem Export zählt es als vereinfacht.
+- **Ein Mermaid-Diagramm mit einem Backslash**, etwa in einer Formel wie `$$\frac{a}{b}$$`, bleibt Code. Formeln ohne Befehl wie `$$x^2$$` und Umbrüche als `\n` stören nicht.
+- **Auf Android** ist der Export nicht gemessen. Dort können Bilder aus dem Vault fehlen.
 
 ## Dokumentation
 
