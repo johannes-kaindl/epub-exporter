@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/apps/epub-exporter/core/image-api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.2, src/apps/epub-exporter/core/image-api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** What a book cover needs from the sizes of the image generator. The consumer contract itself is the kit's (`image-generation-api`, `readImageGenerationApi`). */
 import type { ImageApiCapabilities } from "../../../kit/image-generation-api";
 

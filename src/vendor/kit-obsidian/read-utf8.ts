@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/obsidian/read-utf8.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.2, src/obsidian/read-utf8.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Text einer Datei, der wieder geschrieben wird oder an deren Stelle tritt (three-d-codeblocks: `.gltf`, `.edit.gltf`, `.shapes`).
 // Obsidian liest eine Datei in einer anderen Kodierung (Latin-1, UTF-16) mit Ersatzzeichen, ohne etwas zu sagen; wer den Text zurückschreibt oder die Datei danach löscht, verliert ihre Umlaute.
 // Die Bytes werden nur gelesen, wenn der Text ein Ersatzzeichen trägt. Beim Schreiben in eine Notiz prüft das `editAtomic` selbst.

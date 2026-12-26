@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/apps/epub-exporter/core/book-order.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.2, src/apps/epub-exporter/core/book-order.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // What the folder mode writes into the notes (order and exclusion) and into the `.base` file that shows them.
 import { flattenPages, type BookTree, type FolderFileInput } from "./folder-tree";
 

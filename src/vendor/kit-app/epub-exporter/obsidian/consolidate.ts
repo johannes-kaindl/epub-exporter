@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/apps/epub-exporter/obsidian/consolidate.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.2, src/apps/epub-exporter/obsidian/consolidate.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, TFile, TFolder, normalizePath } from "obsidian";
 import { ensureDir } from "../../../kit/ensure-dir";
 import { errorMessage } from "../../../kit/error-message";
@@ -131,7 +131,7 @@ export function createConsolidatePort(app: App): ConsolidatePort {
     },
     // Creates, never overwrites: the only caller writes a new note into the folder it just made.
     async writeFile(path, content) {
-      if (!(await createExclusive(app, path, content))) throw new Error(`${path} already exists`);
+      if (!(await createExclusive(app, path, content, "own"))) throw new Error(`${path} already exists`);
     },
     async copyBinary(sourcePath, targetPath) {
       const f = app.vault.getFileByPath(sourcePath);

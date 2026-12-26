@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/apps/epub-exporter/obsidian/book-frontmatter.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.2, src/apps/epub-exporter/obsidian/book-frontmatter.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App, TFile } from "obsidian";
 import { BOOK_FRONTMATTER_TEMPLATE } from "../core/frontmatter";
 import { editNote } from "../../../kit-obsidian/edit-note";

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/apps/epub-exporter/obsidian/import.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.2, src/apps/epub-exporter/obsidian/import.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, TFile, stringifyYaml } from "obsidian";
 import { ImportPlan } from "../core/import-plan";
 import { createNote, type CreateNoteResult } from "../../../kit-obsidian/create-note";
@@ -10,7 +10,7 @@ export interface ImportPort {
 
 export function createImportPort(app: App): ImportPort {
   return {
-    createNote: (folder, name, content) => createNote(app, { folder, name, content, caller: "epub-exporter", ifExists: "reject" }),
+    createNote: (folder, name, content) => createNote(app, { folder, name, content, caller: "epub-exporter", ifExists: "reject", origin: "own" }),
   };
 }
 // List the .md basenames directly inside a folder (for buildImportPlan).

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.171.1, src/obsidian/render-note.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.2, src/obsidian/render-note.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // render-note.ts — eine Notiz mit Obsidians Renderer in einen DOM-Baum holen, der VOLLSTÄNDIG gezeichnet ist: Host am Dokument, Frist, Mermaid-Wartezeit, Ruhe-Regel mit fester Obergrenze, Befunde statt Würfe.
 //
 // Warum es das gibt (Welle 36, Bestellung hypertext-exporter 1): drei Exporter rendern dieselbe Sache dreimal verschieden. epub-exporter (`deps.ts`) rendert in einen LOSEN Host ohne Frist, Letterhead im Vektor-Weg ebenso;
@@ -31,7 +31,7 @@ import { withTimeout } from "../kit/timeout";
 import { errorMessage } from "../kit/error-message";
 import { countFences } from "../kit/fences";
 import { waitForMermaid, MERMAID_WAIT_TIMEOUT_MS } from "../kit/mermaid-wait";
-import { disarmCreationLoads, watchRemote } from "./render-remote-block";
+import { disarmCreationLoads, holdDiagrams, watchRemote, type DiagramGuard } from "./render-remote-block";
 
 export const RENDER_NOTE_TIMEOUT_MS = 10_000;
 export const RENDER_NOTE_SETTLE_QUIET_MS = 250;
@@ -114,7 +114,7 @@ export interface RenderNoteOptions {
   /** Frist für `MarkdownRenderer.render`, Vorgabe 10 000 ms. */
   renderTimeoutMs?: number;
   mermaidTimeoutMs?: number;
-  /** Erwartete Diagramme; Vorgabe die Zahl der mermaid-Fences im Text. */
+  /** Erwartete Diagramme; Vorgabe die Zahl der mermaid-Fences im Text. Mit `remote: "block"` wartet der Lauf höchstens auf die der Notiz selbst, nicht auf die in Einbettungen. */
   expectedMermaid?: number;
   settle?: RenderNoteSettleOptions;
   /** Frist für das Warten auf den Metadaten-Zwischenspeicher je Zielnotiz einer Abschnitts-Einbettung, Vorgabe 5 000 ms; bei Ablauf Befund `metadata-not-ready`. */
@@ -227,21 +227,25 @@ export async function withRenderedNote<T>(opts: RenderNoteOptions, use: (note: R
   let frames = 0;
   let markdown = opts.markdown;
   let stopRemote: (() => void) | null = null;
-  if (opts.remote === "block") {
-    // Schon stillgelegte Reste (`url()`) melden nichts; genannt wird die Adresse, nicht der ganze Stil-Text.
-    const remember = (ref: string): void => {
-      const url = /(?:https?:)?\/\/[^\s"'()<>,]+/i.exec(ref)?.[0];
-      if (url !== undefined) blocked.add(url);
-    };
-    const countFrame = (): void => { frames++; };
-    markdown = disarmCreationLoads(markdown, remember, () => { mathAsSource = true; }, countFrame);
-    stopRemote = watchRemote(host, remember, countFrame);
-  }
-  const stopObserving = ports.observe(host, () => { lastChange = clock.now(); });
+  let diagrams: DiagramGuard | null = null;
+  let stopObserving: (() => void) | null = null;
   let lastChange = clock.now();
   try {
+    // Ab hier meldet sich etwas an, auch app-weit: Scheitert ein Schritt, räumt `finally` alles wieder weg.
+    if (opts.remote === "block") {
+      // Schon stillgelegte Reste (`url()`) melden nichts; genannt wird die Adresse, nicht der ganze Stil-Text.
+      const remember = (ref: string): void => {
+        const url = /(?:https?:)?\/\/[^\s"'()<>,]+/i.exec(ref)?.[0];
+        if (url !== undefined) blocked.add(url);
+      };
+      const countFrame = (): void => { frames++; };
+      markdown = disarmCreationLoads(markdown, remember, () => { mathAsSource = true; }, countFrame);
+      stopRemote = watchRemote(host, remember, countFrame);
+      diagrams = holdDiagrams(host, remember);
+    }
+    stopObserving = ports.observe(host, () => { lastChange = clock.now(); });
     const renderMs = positive(opts.renderTimeoutMs, RENDER_NOTE_TIMEOUT_MS);
-    const expectedMermaid = opts.expectedMermaid ?? countFences(markdown, "mermaid");
+    let expectedMermaid = opts.expectedMermaid ?? countFences(markdown, "mermaid");
     let rendered = false;
     const hidden = opts.drawWhenHidden !== true && ports.visibility() === "hidden";
     if (hidden) findings.push({ kind: "window-hidden" });
@@ -254,6 +258,7 @@ export async function withRenderedNote<T>(opts: RenderNoteOptions, use: (note: R
       findings.push({ kind: "render-failed", message: errorMessage(e) });
     }
     if (rendered) {
+      expectedMermaid = Math.min(expectedMermaid, diagrams?.drawable() ?? expectedMermaid);
       if (expectedMermaid > 0) {
         const { drawn, timedOut } = await waitForMermaid(host, expectedMermaid, {
           timeoutMs: positive(opts.mermaidTimeoutMs, MERMAID_WAIT_TIMEOUT_MS), sleep: ports.sleep, now: () => clock.now(),
@@ -279,7 +284,8 @@ export async function withRenderedNote<T>(opts: RenderNoteOptions, use: (note: R
     return await use({ root: host, findings, remote: { blocked: [...blocked], mathAsSource, frames } });
   } finally {
     stopRemote?.();
-    stopObserving();
+    diagrams?.stop();
+    stopObserving?.();
     host.remove();
     comp.unload();
   }

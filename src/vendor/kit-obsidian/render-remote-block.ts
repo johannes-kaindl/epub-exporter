@@ -1,15 +1,16 @@
-// vendored from obsidian-kit@0.171.1, src/obsidian/render-remote-block.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.171.2, src/obsidian/render-remote-block.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // render-remote-block.ts — eine Notiz für einen Export zeichnen, ohne dass der Browser dabei eine Netz-Adresse abruft. `withRenderedNote({ …, remote: "block" })` schaltet es ein; dieses Modul trägt die Regeln.
 //
 // Warum: Gezeichnet wird am Dokument, dort lädt der Browser jede Adresse, sobald das Element steht. Gemessen 2026-12-23 (Obsidian 1.16.2, lokaler Server): 21 von 21 Adressen ohne Schutz. Ein Export über viele fremde Notizen ruft damit
 // lauter Seiten auf, die niemand angesehen hat (Zählpixel). Herkunft: `apps/hypertext-exporter/obsidian/render.ts` (Welle 50, Urteile 16 und 17), gehoben für epub-exporter.
 //
 // Zwei Schichten:
-//   (1) Im TEXT wird stillgelegt, was schon beim ERZEUGEN lädt ({@link disarmCreationLoads}): jede rohe Marke mit Netz-Adresse (außer dem Ziel eines `<a>`), ein Mermaid-Block, der wirklich lädt (er wird zu `text`), Bild-Markdown auf Video-Seiten
+//   (1) Im TEXT wird stillgelegt, was schon beim ERZEUGEN lädt ({@link disarmCreationLoads}): jede rohe Marke mit Netz-Adresse (außer dem Ziel eines `<a>`), ein Mermaid-Block, der laden könnte (er wird zu `text`), Bild-Markdown auf Video-Seiten
 //       (Obsidian macht daraus sofort ein `iframe`; es wird ein Link) und Formeln mit MathJax-Befehlen, die laden können. Bei `img`, `video`, `audio` und `source` wandert nur die Adresse nach `data-okit-remote-*`, das Element bleibt.
 //       Jede andere Marke verliert nur, was an ihr lädt; ein Rahmen wird ein Link, `<style>` und `<script>` werden samt Inhalt ein leerer Kommentar (Obsidian zeigt sie ohnehin nicht). Besteht der Text danach nicht dieselbe Prüfung, die eine ladende Marke
 //       findet, gilt für die ganze Notiz der strenge Weg: Die Marke verliert ihr `<` und steht als Text da.
 //       Ein erst aus Makros zusammengesetztes `url(` sieht nur Schicht 2.
+//       Diagramme prüft {@link holdDiagrams} noch einmal am gebauten Baum, unmittelbar bevor Obsidian sie zeichnet.
 //   (2) Was der Renderer erzeugt, nimmt ein Beobachter am Host weg ({@link watchRemote}); der Rückruf läuft als Mikroaufgabe nach dem Einfügen und kommt dem Laden zuvor (gemessen an `<img>`, `<video>`, `<audio>`, `source`, `srcset`).
 //
 // Der Verbraucher entscheidet, was an der Stelle eines Netzbildes steht: {@link takeParkedAddress} gibt die geparkte Adresse her. Wer es übergeht, behält ein leeres Bild ({@link BLANK_IMAGE}).
@@ -17,12 +18,13 @@
 // Grenzen: Belegt ist die Sperre am Rechner. In WebKit (iPhone, iPad) lud ein gewöhnliches Netzbild trotz (2) in 12 von 12 Läufen (Welle 50, Urteil 49; an einem Gerät nicht gemessen).
 // Außerdem gilt: (1) liest nur den Text dieser Notiz, nicht den einer eingebetteten. Steht dort `<video poster="https://…">`, ein Stil mit `url()` oder ein Bild-Markdown auf YouTube oder X, lädt es einmal, bevor (2) es wegnimmt.
 // `dom-guard` taugt hier nicht: Er ist für Modelltext, und sein zweiter Durchgang nimmt auch lokale Bildquellen weg.
+import { MarkdownPreviewRenderer, type MarkdownPostProcessor } from "obsidian";
 import { imageSourceKind } from "../kit/image-source";
 import { scanHtml, type HtmlAttribute, type HtmlTag } from "../kit/html-scan";
 import { findInlineCodeSpans } from "../kit/code-spans";
 import { decodeEntities } from "../kit/decode-entities";
 import { listAllFences } from "../kit/fences";
-import { cssLoadsRemote, isLocalRef, LOADING_ATTRS, neutralizeRemoteResources, SRCSET_ATTRS } from "../kit/safe-markdown";
+import { cssLoadsRemote, isLocalRef, LOADING_ATTRS, mermaidLoadsRemote as mermaidMayLoad, neutralizeRemoteResources, SRCSET_ATTRS } from "../kit/safe-markdown";
 import { neutralizeRemoteResourcesInTree } from "../kit/remote-resources";
 
 const PARKED_PREFIX = "data-okit-remote-";
@@ -224,12 +226,9 @@ function loadingTags(text: string): { at: number; source: string; tag?: HtmlTag 
   return out;
 }
 
-/** Lädt der Mermaid-Block wirklich? Bildform `img:`, Bild-Markdown, HTML-Marke, `url()` oder `@import`; eine Adresse in Knotentext, Kommentar, `click` oder Titel lädt nicht. */
+/** Könnte das Diagramm beim Zeichnen etwas laden? Die Prüfung aus code-kit; im Zweifel ja. Eine Adresse, die nur als Text oder hinter `click` steht, zählt nicht, solange nichts im Diagramm ein Bild aufnimmt. `body` ist der Text des Codeblocks. */
 export function mermaidLoadsRemote(body: string): boolean {
-  for (const m of body.matchAll(/\bimg["']?\s*:\s*(?:"([^"]*)"|'([^']*)'|([^\s,}]+))/gi)) {
-    if (!isLocalRef(m[1] ?? m[2] ?? m[3] ?? '', false)) return true;
-  }
-  return /!\[[^\]\n]*\]\(\s*<?\s*(?:https?:)?\/\//i.test(body) || cssRemote(body) || loadingTags(body).length > 0;
+  return mermaidMayLoad(body, { links: true });
 }
 
 /** Zeilen, die Code sind und wörtlich bleiben: Zäune (auch in Liste und Zitat) und eingerückte Blöcke. In einem HTML-Block ist nichts davon Code. Mermaid-Zäune, die laden, werden hier zu `text`. */
@@ -545,6 +544,35 @@ export function takeParkedAddress(el: Element, attr: "src" | "poster" = "src"): 
   const parked = el.getAttribute(`${PARKED_PREFIX}${attr}`);
   el.removeAttribute(`${PARKED_PREFIX}${attr}`);
   return parked;
+}
+
+export interface DiagramGuard {
+  /** So viele Diagramme zeichnet Obsidian in der Notiz selbst, ohne die eingebetteten; `null`, solange der Baum nicht steht. */
+  drawable(): number | null;
+  stop(): void;
+}
+
+/**
+ * Schicht 1 für Diagramme, am gebauten Baum: Ein Diagramm lädt schon beim Zeichnen, außerhalb jedes Baums, den {@link watchRemote} sieht. Obsidian zeichnet jedes `code.language-mermaid` (gelesen an 1.12.4 und 1.16.2), gleich woher es stammt.
+ * Dieser Nachbearbeiter läuft davor, auch in eingebetteten Notizen, und macht aus einem, das laden könnte, einen Codeblock.
+ * Nachbearbeiter gelten für die ganze App: Ein Element, das schon anderswo im Dokument hängt, bleibt unberührt. Ein Stück, das noch nirgends hängt, zählt mit:
+ * Obsidian bearbeitet jeden neuen Abschnitt einer Einbettung, bevor er in den Baum kommt. Zeichnet es währenddessen eine offene Notiz neu, steht dort ein ladendes Diagramm bis zum nächsten Zeichnen als Code.
+ */
+export function holdDiagrams(host: HTMLElement, onRemoved: (ref: string) => void): DiagramGuard {
+  let left: number | null = null;
+  const first: MarkdownPostProcessor = (el) => {
+    if (el !== host && el.isConnected && !host.contains(el)) return;
+    let kept = 0;
+    for (const code of Array.from(el.querySelectorAll("code.language-mermaid"))) {
+      const source = code.textContent ?? "";
+      if (!mermaidLoadsRemote(source)) { kept++; continue; }
+      code.classList.replace("language-mermaid", "language-text");
+      onRemoved(firstUrl(source));
+    }
+    if (el === host) left = kept;
+  };
+  MarkdownPreviewRenderer.registerPostProcessor(first, Number.NEGATIVE_INFINITY);
+  return { drawable: () => left, stop: () => { MarkdownPreviewRenderer.unregisterPostProcessor(first); } };
 }
 
 /** Schicht 2: nimmt unter `host` jede Netz-Adresse weg, sobald sie dort steht, auch eine später gesetzte. Die Rückgabe meldet den Beobachter ab. */
