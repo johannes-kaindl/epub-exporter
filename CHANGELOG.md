@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [0.16.2] — 2026-12-31
+
 ### Security
 
 - While Obsidian draws the note for an export, every web address in its text, also in embedded notes over several levels, points to a host that cannot exist, so nothing is requested. Until now an iPhone still requested a picture written as `![](https://…)`. The check on formulas stays in place for another 30 seconds. On iPhone and iPad, what another plugin or an embedded canvas loads by itself is not covered. Measured on a computer; iPhone and iPad have not been measured again.
