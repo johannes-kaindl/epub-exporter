@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.171.2"
+      "ref": "0.174.0"
     },
     "code-kit": {
-      "ref": "0.149.2"
+      "ref": "0.153.0"
     }
   },
   "targets": [
@@ -132,7 +132,8 @@
         "quiet-code",
         "quiet-marks",
         "quiet-note",
-        "quiet-places"
+        "quiet-places",
+        "parked-address"
       ],
       "rewrite": [
         [
@@ -218,7 +219,10 @@
         "read-utf8",
         "settings-file-notices",
         "write-ports",
-        "foreign-note"
+        "foreign-note",
+        "render-remote-bases",
+        "render-remote-embeds",
+        "render-remote-math"
       ],
       "rewrite": [
         [

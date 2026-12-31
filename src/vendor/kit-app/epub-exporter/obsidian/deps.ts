@@ -1,11 +1,12 @@
-// vendored from obsidian-kit@0.171.2, src/apps/epub-exporter/obsidian/deps.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.174.0, src/apps/epub-exporter/obsidian/deps.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, TFile, TFolder } from "obsidian";
 import { withRenderedNote, type RenderNoteOptions } from "../../../kit-obsidian/render-note";
 import { AssemblerDeps, ImageSource, NoteData, type RenderedNote } from "./book-assembler";
 import { resolveLinkTarget } from "../../../kit-obsidian/resolve-link";
 import { dataUrlToBytes } from "../../../kit/data-url";
 import { freezeRenderedDom, type ExportFreezePorts } from "../../../kit/export-freeze";
-import { mermaidLoadsRemote, takeParkedAddress } from "../../../kit-obsidian/render-remote-block";
+import { diagramHasCommand, mermaidLoadsRemote, takeParkedAddress } from "../../../kit-obsidian/render-remote-block";
+import { guardMath } from "../../../kit-obsidian/render-remote-math";
 import { extractCodeBlocks, parseCodePlaceholder, PREFIX, type ExtractedCode } from "../core/code-blocks";
 import { codeLinesToLeave, drawWithCode, settlePlaceholders, type Drawn } from "../../../kit/pdf/code-blocks";
 import { mermaidPng } from "./mermaid-png";
@@ -55,8 +56,17 @@ function linkRemotePictures(root: HTMLElement): number {
 /** The pictures of the Mermaid blocks among `codes`, by their index; `null` for one that could not be drawn or that would load something from the web. */
 async function drawDiagrams(codes: readonly ExtractedCode[], draw: DiagramPort): Promise<Map<number, string | null>> {
   const pictures = new Map<number, string | null>();
-  for (const [i, code] of codes.entries()) {
-    if (code.lang?.toLowerCase() === "mermaid") pictures.set(i, mermaidLoadsRemote(code.text) ? null : await draw(code.text));
+  const diagrams = [...codes.entries()].filter(([, code]) => code.lang?.toLowerCase() === "mermaid");
+  // A formula in a label goes through MathJax, which would fetch a picture from the web.
+  const stopMath = diagrams.some(([, code]) => diagramHasCommand(code.text)) ? await guardMath(() => undefined) : null;
+  try {
+    for (const [i, { text }] of diagrams) {
+      const mathGuarded = stopMath !== null;
+      const refused = mermaidLoadsRemote(text, { guardedMath: mathGuarded }) || (!mathGuarded && diagramHasCommand(text));
+      pictures.set(i, refused ? null : await draw(text));
+    }
+  } finally {
+    stopMath?.();
   }
   return pictures;
 }
@@ -104,7 +114,10 @@ export function createAssemblerDeps(
           const dropped = frozen.findings.filter((f) => f.kind === "canvas-failed").map(() => "canvas");
           for (const picture of pictures.values()) if (picture === null) dropped.push("mermaid");
           for (let i = 0; i < remotePictures; i++) dropped.push("image");
-          for (let i = 0; i < (remote?.frames ?? 0); i++) dropped.push("iframe");
+          // What an embedded note loses to the blocking; its code blocks are not taken out above.
+          for (const [kind, count] of [["iframe", remote?.frames ?? 0], ["mermaid", remote?.diagrams ?? 0], ["base-cover", remote?.covers ?? 0], ["query", remote?.queries ?? 0], ["math", remote?.mathAsSource === true ? 1 : 0]] as const) {
+            for (let i = 0; i < count; i++) dropped.push(kind);
+          }
           placeDiagrams(root, pictures, freezePorts);
           return { done: await use({ root, codes, findings, dropped }) };
         });
