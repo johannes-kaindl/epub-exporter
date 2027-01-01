@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [0.16.3] — 2027-01-01
+
 ### Fixed
 
 - A control character in a note, such as NUL or the colour codes of pasted terminal output, is left out of the book. Until now it made the chapter invalid XML.
