@@ -1,11 +1,14 @@
-// vendored from obsidian-kit@0.174.0, src/apps/epub-exporter/core/epub-builder.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.178.0, src/apps/epub-exporter/core/epub-builder.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Book, TocEntry } from "./model";
 import { createZip, type ZipEntry } from "../../../kit/zip";
 import { escapeHtmlAttr } from "../../../kit/html-escape";
 
 const MIMETYPE = "application/epub+zip";
 const DEFAULT_MODIFIED = "2026-01-01T00:00:00Z";
-const enc = (s: string) => new TextEncoder().encode(s);
+// XML 1.0 has no spelling for the other control characters and U+FFFE/U+FFFF, not even as a reference: one of them in a note
+// (NUL, the colour codes of pasted terminal output) makes the whole file unreadable. Every text file of the book goes through here.
+const NOT_XML = /[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu;
+const enc = (s: string) => new TextEncoder().encode(s.replace(NOT_XML, ""));
 
 // Text and attribute values alike: escapeHtmlAttr masks & < > " and ' (as &#39;, a character reference XML accepts).
 const xmlEscape = escapeHtmlAttr;

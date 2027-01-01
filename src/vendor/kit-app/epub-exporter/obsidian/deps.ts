@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.174.0, src/apps/epub-exporter/obsidian/deps.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.178.0, src/apps/epub-exporter/obsidian/deps.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, TFile, TFolder } from "obsidian";
 import { withRenderedNote, type RenderNoteOptions } from "../../../kit-obsidian/render-note";
 import { AssemblerDeps, ImageSource, NoteData, type RenderedNote } from "./book-assembler";

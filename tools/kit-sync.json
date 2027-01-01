@@ -1,7 +1,7 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.174.0"
+      "ref": "0.178.0"
     },
     "code-kit": {
       "ref": "0.153.0"
@@ -143,6 +143,14 @@
         [
           "../pure/",
           "./"
+        ],
+        [
+          "../vendor/code-kit/web/",
+          "./"
+        ],
+        [
+          "../obsidian/",
+          "../kit-obsidian/"
         ]
       ]
     },
@@ -158,6 +166,14 @@
         [
           "../../vendor/code-kit/pure/",
           "../"
+        ],
+        [
+          "../../vendor/code-kit/web/",
+          "../"
+        ],
+        [
+          "../../obsidian/",
+          "../../kit-obsidian/"
         ]
       ]
     },
@@ -260,6 +276,10 @@
         [
           "../../vendor/code-kit/pure/",
           "../../kit/"
+        ],
+        [
+          "../../vendor/code-kit/web/",
+          "../../kit/"
         ]
       ]
     },
@@ -299,6 +319,10 @@
         ],
         [
           "../../../vendor/code-kit/pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../vendor/code-kit/web/",
           "../../../kit/"
         ]
       ]
@@ -342,6 +366,10 @@
         ],
         [
           "../../../vendor/code-kit/pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../vendor/code-kit/web/",
           "../../../kit/"
         ]
       ]

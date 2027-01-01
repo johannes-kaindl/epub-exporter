@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.174.0, src/pure/parked-address.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.178.0, src/pure/parked-address.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // parked-address.ts — solange eine Notiz gezeichnet wird, führt keine Netz-Adresse in ihrem Text ins Netz: Vor den Rechnernamen kommt einer, den es nicht geben kann, danach geht er wieder weg.
 //
 // Warum im Text: WebKit (iPhone, iPad) ruft eine Bildadresse in dem Augenblick ab, in dem `src` gesetzt wird. Ein Beobachter am DOM kommt immer zu spät (gemessen 2026-12-25 am iPhone: 5 von 5 Netzbildern abgerufen, am Mac 0).

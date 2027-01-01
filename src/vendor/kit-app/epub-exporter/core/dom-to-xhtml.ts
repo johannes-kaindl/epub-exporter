@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.174.0, src/apps/epub-exporter/core/dom-to-xhtml.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.178.0, src/apps/epub-exporter/core/dom-to-xhtml.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { escapeHtmlAttr, escapeHtmlText } from "../../../kit/html-escape";
 
 export interface RenderContext {
@@ -26,6 +26,8 @@ const UNWRAP = new Set([
   "figure", "figcaption", "aside", "details", "summary", "header", "footer", "main", "nav",
 ]);
 const VOID = new Set(["br", "hr"]);
+// Embedded files an e-book cannot show: document, canvas, office, audio and video. Their place in the book gets the file name.
+const ATTACHMENT = /\.(pdf|canvas|docx?|xlsx?|pptx?|od[tsp]|pages|numbers|key|mp3|wav|m4a|flac|ogg|opus|3gp|mp4|m4v|mov|mkv|ogv|webm)$/i;
 // Per-tag attribute whitelist — everything else is dropped for safety/validity.
 const ATTR_WHITELIST: Record<string, string[]> = {
   td: ["colspan", "rowspan"],
@@ -68,6 +70,14 @@ function serializeNode(node: Node, ctx: RenderContext): string {
     const checked = el.hasAttribute("checked") || (el as HTMLInputElement).checked === true;
     return checked ? "\u2611 " : "\u2610 ";
   }
+  // An embedded file: whatever Obsidian drew (nothing, a viewer, a player), the book names the file.
+  const attachment = attachmentName(el);
+  if (attachment !== null) {
+    ctx.onUnsupported("attachment");
+    const name = escapeHtmlText(attachment);
+    return tag === "div" ? `<p>${name}</p>` : name;
+  }
+
   // The icon in a callout's title is decoration (an SVG); the title text beside it stays.
   if (el.classList.contains("callout-icon")) return "";
 
@@ -133,26 +143,39 @@ function serializeNode(node: Node, ctx: RenderContext): string {
     return `<${tag}${serializeAttrs(el, tag)}>${serializeChildren(el, ctx)}</${tag}>`;
   }
 
-  // Unknown element -> inline-safe escaped text (NO <p> wrapper -> no invalid nesting).
   ctx.onUnsupported(tag);
+  // An unknown element around blocks (<center>, <Tabs>, <font> in raw HTML): only the wrapper goes, or its code blocks would be lost.
+  if (Array.from(el.childNodes).some(emitsBlock)) return serializeChildren(el, ctx);
+  // Otherwise inline-safe escaped text (NO <p> wrapper -> no invalid nesting).
   return escapeHtmlText(el.textContent ?? "");
+}
+
+// The file name of an embed that cannot go into the book, or null. Note embeds and pictures stay what they are.
+function attachmentName(el: Element): string | null {
+  if (!el.classList.contains("internal-embed") || el.classList.contains("markdown-embed")) return null;
+  const path = (el.getAttribute("src") ?? "").split("#")[0] ?? "";
+  const empty = el.textContent?.trim() === "" && el.querySelector("img") === null;
+  if (!ATTACHMENT.test(path) && !el.classList.contains("file-embed") && !(empty && /\.(?!md$|base$)[a-z0-9]{1,8}$/i.test(path))) return null;
+  return path.slice(path.lastIndexOf("/") + 1) || null;
 }
 
 function isTitleDiv(el: Element): boolean {
   return el.classList.contains("callout-title") || el.classList.contains("markdown-embed-title");
 }
 
-// Does this node come out of serializeNode as (or containing) a block element? Mirrors the branches above: unknown elements, math,
-// images and checkboxes come out as text or inline markup; containers and inline wrappers pass their children's answer through.
+// Does this node come out of serializeNode as (or containing) a block element? Mirrors the branches above: math, images and
+// checkboxes come out as text or inline markup; containers, inline wrappers and unknown elements pass their children's answer through.
 function emitsBlock(node: Node): boolean {
   if (node.nodeType !== 1) return false;
   const el = node as Element;
   const tag = el.tagName.toLowerCase();
+  if (attachmentName(el) !== null) return tag === "div";
   if (el.classList.contains("callout-icon") || tag === "mjx-container" || el.classList.contains("math")) return false;
   if (tag === "div" && (el.classList.contains("callout") || isTitleDiv(el))) return true;
   if (BLOCK.has(tag)) return true;
-  if (UNWRAP.has(tag) || INLINE.has(tag) || tag === "a") return Array.from(el.childNodes).some(emitsBlock);
-  return false;
+  if (tag === "img" || tag === "input") return false;
+  // Containers, inline wrappers, links and unknown elements pass their children's answer through.
+  return Array.from(el.childNodes).some(emitsBlock);
 }
 
 // Emits the block children as they are and wraps each run of inline content between them in its own copy of the wrapper

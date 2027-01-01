@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.174.0, src/obsidian/render-remote-embeds.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.178.0, src/obsidian/render-remote-embeds.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // render-remote-embeds.ts — eingebettete Notizen für `withRenderedNote({ remote: "block" })`.
 //
 // Obsidian liest den Text einer eingebetteten Notiz selbst; die Netzsperre im Text (`render-remote-block`, Schritt 1) erreicht ihn nicht, und in WebKit kommt der Beobachter am DOM zu spät (gemessen 2026-12-25 am iPhone: 5 von 5 Netzbildern aus

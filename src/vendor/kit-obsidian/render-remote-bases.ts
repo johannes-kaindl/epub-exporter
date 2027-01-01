@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.174.0, src/obsidian/render-remote-bases.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.178.0, src/obsidian/render-remote-bases.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // render-remote-bases.ts — Titelbilder einer Bases-Ansicht für `withRenderedNote({ remote: "block" })`.
 //
 // Karten und Kanban holen das Titelbild aus einer Eigenschaft der gezeigten Notizen (`image: note.cover`), im Text der gezeichneten Notiz steht die Adresse also nirgends. Bases lädt sie über `new Image()`, ohne das Bild je in den Baum zu hängen, und als

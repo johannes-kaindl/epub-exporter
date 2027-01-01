@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.174.0, src/obsidian/render-remote-math.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.178.0, src/obsidian/render-remote-math.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // render-remote-math.ts — solange `withRenderedNote({ remote: "block" })` zeichnet, setzt MathJax nichts ein, was der Browser aus dem Netz abruft.
 //
 // Warum hier und nicht im Text der Formel: `\mmlToken{mglyph}[src=…]` wird zu einem `<img>`, und TeX kann jeden Befehl umbenennen, zusammensetzen und in der nächsten Notiz weiterverwenden (`\def` gilt, bis Obsidian schließt). Obsidian setzt dazu nicht nur
