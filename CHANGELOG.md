@@ -4,6 +4,13 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Fixed
+
+- A control character in a note, such as NUL or the colour codes of pasted terminal output, is left out of the book. Until now it made the chapter invalid XML.
+- A code block inside an HTML element such as `<center>`, `<font>` or `<Tabs>` is in the book as code. Until now the book showed a placeholder word there. Other blocks inside such an element keep their structure too.
+- Where a PDF, canvas, office, audio or video file is embedded, the book names the file, and the notice after the export counts it as simplified. Until now it was missing without a word.
+- A change to a property is no longer reported as done when you enter that property in *File properties* before it shows the new value; in that case the old value came back.
+
 ## [0.16.2] — 2026-12-31
 
 ### Security
